@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="hr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Tanjurić - izvještaj za liječnika</title>
+<meta name="theme-color" content="#0F766E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/figtree-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:'Figtree';font-style:normal;font-display:swap;font-weight:400;src:url(fonts/figtree-latin-ext-400-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Figtree';font-style:normal;font-display:swap;font-weight:400;src:url(fonts/figtree-latin-400-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Figtree';font-style:normal;font-display:swap;font-weight:600;src:url(fonts/figtree-latin-ext-600-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Figtree';font-style:normal;font-display:swap;font-weight:600;src:url(fonts/figtree-latin-600-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+@font-face{font-family:'Figtree';font-style:normal;font-display:swap;font-weight:700;src:url(fonts/figtree-latin-ext-700-normal.woff2) format('woff2');unicode-range:U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+@font-face{font-family:'Figtree';font-style:normal;font-display:swap;font-weight:700;src:url(fonts/figtree-latin-700-normal.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
+
+:root{
+  --accent:#0F766E; --accent-text:#0C5E58; --tint:#E2F0EF;
+  --bg:#F3F5F4; --surface:#FFFFFF; --soft:#F8FAF9;
+  --line:#DDE3E1; --line2:#C9D2CF;
+  --text:#17211F; --text2:#2B3734; --muted:#52605C;
+  --warn-bg:#FFF7ED; --warn-fg:#9A3412; --warn-bd:#FDBA74;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--text);font-family:'Figtree',system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.45}
+h1,h2,p{margin:0}
+[hidden]{display:none !important}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+.band{background:linear-gradient(115deg,#0E3F3B 0%,#0F766E 62%,#139087 100%);color:#fff}
+.band .wrap{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-top:16px;padding-bottom:16px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:20px;letter-spacing:-.01em}
+.logo{width:38px;height:38px;border-radius:12px;background:#fff;color:var(--accent);display:flex;align-items:center;justify-content:center}
+.band span{font-size:14px;color:#B9E3DD}
+main{padding-top:22px;padding-bottom:28px;display:flex;flex-direction:column;gap:16px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:18px}
+.head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap}
+.head h1{font-size:22px;letter-spacing:-.01em;margin-bottom:6px}
+.meta{display:flex;flex-direction:column;gap:3px;font-size:14px;color:var(--text2)}
+.summary{display:inline-block;margin-top:10px;font-size:14px;font-weight:600;color:var(--accent-text);background:var(--tint);border-radius:10px;padding:6px 12px}
+.btn{min-height:44px;padding:8px 16px;border-radius:12px;border:1px solid var(--line2);background:#fff;color:var(--text2);font:inherit;font-weight:600;display:inline-flex;align-items:center;gap:8px;cursor:pointer}
+.note{font-size:13px;color:var(--muted)}
+.notice{background:var(--warn-bg);border:1px solid var(--warn-bd);color:var(--warn-fg);border-radius:12px;padding:12px 14px;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--tint);color:var(--accent-text);font-weight:700;position:sticky;top:0}
+tbody tr:nth-child(even) td{background:var(--soft)}
+.table-card{padding:0;overflow:hidden}
+.state{text-align:center;padding:40px 18px;display:flex;flex-direction:column;gap:8px;align-items:center}
+.state h1{font-size:20px}
+a.brand{color:#fff;text-decoration:none}
+a.brand:focus-visible{outline-color:#fff}
+.print-only{display:none}
+.promo{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:24px;align-items:center;padding:24px;border-radius:18px;color:#fff;background:linear-gradient(115deg,#0E3F3B 0%,#0F766E 62%,#139087 100%)}
+.promo-kicker{display:inline-block;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#99F6E4;margin-bottom:6px}
+.promo h2{font-size:21px;letter-spacing:-.01em;line-height:1.25;margin-bottom:8px}
+.promo p{color:#D5EEEA;font-size:15px}
+.promo ul{list-style:none;margin:14px 0 0;padding:0;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.promo li{display:flex;gap:10px;align-items:flex-start}
+.promo li i{flex:0 0 auto;width:22px;height:22px;border-radius:999px;background:rgba(255,255,255,.14);color:#5EEAD4;display:flex;align-items:center;justify-content:center;margin-top:-1px}
+.promo-cta{display:flex;flex-direction:column;align-items:flex-start;gap:10px;padding:18px;border-radius:14px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.2)}
+.promo-btn{min-height:48px;padding:10px 20px;border-radius:12px;background:#fff;color:var(--accent-text);font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:8px;box-shadow:0 8px 20px -10px rgba(0,0,0,.45)}
+.promo-btn:hover{background:var(--tint)}
+.promo-host{color:#fff;font-weight:600;font-size:15px}
+.promo-cta p{font-size:13px;color:#B9E3DD}
+.promo :focus-visible{outline-color:#fff}
+@media (max-width:720px){
+  .head h1{font-size:19px}
+  .promo{grid-template-columns:minmax(0,1fr);padding:20px;gap:16px}
+  .promo h2{font-size:19px}
+  table,thead,tbody,tr,td{display:block}
+  thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  tbody tr{border-bottom:1px solid var(--line);padding:10px 14px}
+  tbody tr:nth-child(even){background:var(--soft)}
+  tbody tr:nth-child(even) td{background:transparent}
+  td{border:0;padding:2px 0;display:grid;grid-template-columns:minmax(90px,34%) 1fr;gap:8px}
+  td::before{content:attr(data-label);color:var(--muted);font-weight:600;font-size:13px}
+  td:empty{display:none}
+}
+@media print{
+  @page{margin:12mm}
+  body{background:#fff;font-size:11px}
+  .band,.no-print{display:none !important}
+  main{padding:0;gap:8px}
+  .wrap{max-width:none;padding:0}
+  .card{border:0;padding:0;border-radius:0}
+  .head{border-bottom:2px solid #0F766E;padding-bottom:8px}
+  .summary{background:none;padding:0;color:#000}
+  th,td{border:1px solid #bbb;padding:3px 5px}
+  th{position:static;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  thead{display:table-header-group}
+  tr{break-inside:avoid}
+  tbody tr:nth-child(even) td{background:none}
+  .print-only{display:block;font-size:10px;color:#444;border-top:1px solid #bbb;padding-top:6px}
+}
+</style>
+</head>
+<body>
+<header class="band">
+  <div class="wrap">
+    <a class="brand" href="/" target="_blank" rel="noopener"><span class="logo" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="3.5"/><path d="M4 3v5"/><path d="M20 3v5"/></svg></span>Tanjurić</a>
+    <span id="bandNote"></span>
+  </div>
+</header>
+<main class="wrap" id="main" aria-live="polite">
+  <section class="card state" id="loading"><p id="loadingText">Učitavam izvještaj…</p></section>
+</main>
+<script src="config.js"></script>
+<script src="izvjestaj.js"></script>
+</body>
+</html>
