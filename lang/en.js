@@ -687,5 +687,15 @@ window.I18N.add('en', {
   'otvorena {n}, zadnji put {date}': 'opened {n}, last on {date}',
   '{n} put|{n} puta|{n} puta': 'once|{n} times',
   'Poveznica je kopirana. Pošalji je liječniku.': 'Link copied. Send it to the doctor.',
-  'Izvještaj za dijete {name}: {title}': 'Report for {name}: {title}'
+  'Izvještaj za dijete {name}: {title}': 'Report for {name}: {title}',
+
+  // PDF
+  'Izvezi PDF': 'Export PDF',
+  'Izvoz u PDF': 'PDF export',
+  'Preuzmi PDF': 'Download PDF',
+  'Izrađujem PDF…': 'Creating PDF…',
+  'Izrađeno {date}': 'Created {date}',
+  'Stranica {n} od {total}': 'Page {n} of {total}',
+  'PDF je preuzet: {summary}.': 'PDF downloaded: {summary}.',
+  'PDF nije moguće napraviti. Provjeri internetsku vezu i pokušaj ponovno.': 'The PDF couldn’t be created. Check your internet connection and try again.'
 });

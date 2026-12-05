@@ -1024,6 +1024,7 @@
     confirmChildDeleteId: null, picking: false, occEdit: null, exp: null,
     invite: null, shareConfirm: null, shareBusy: false, shareErr: '',
     docShow: null, docBusy: false, docErr: '',   // poveznica za liječnika: token prikazan s poljem za kopiranje
+    pdfBusy: false,
     sheet: null   // mobitel: id kartice bočnog stupca otvorene u donjem panelu
   };
   try {
@@ -2776,7 +2777,8 @@
   var WHAT_LABEL = { all: tx('Sve'), meals: tx('Obroci'), doses: tx('Terapije'), temps: tx('Temperatura') };
   var EX_ICON = {
     csv: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>',
-    print: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>'
+    print: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/></svg>',
+    pdf: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v6"/><path d="m9.5 14.5 2.5 2.5 2.5-2.5"/></svg>'
   };
   var PRESETS = [['7', tx('7 dana')], ['30', tx('30 dana')], ['90', tx('3 mjeseca')], ['all', tx('Sve')]];
   function csvDate(iso) { return I18N.shortDate(parseIso(iso)); }
@@ -2881,6 +2883,7 @@
     if (!x) {
       box.innerHTML = '<div class="aside-actions">' +
         '<button type="button" class="btn" data-action="export-open" data-val="csv" data-fk="exp-open-csv">' + EX_ICON.csv + tx('Izvezi CSV') + '</button>' +
+        '<button type="button" class="btn" data-action="export-open" data-val="pdf" data-fk="exp-open-pdf">' + EX_ICON.pdf + tx('Izvezi PDF') + '</button>' +
         '<button type="button" class="btn" data-action="export-open" data-val="print" data-fk="exp-open-print">' + EX_ICON.print + tx('Ispiši') + '</button>' +
         (canLink ? '<button type="button" class="btn" data-action="export-open" data-val="link" data-fk="exp-open-link">' + ICON.link + tx('Poveznica za liječnika') + '</button>' : '') +
         '</div>';
@@ -2916,7 +2919,7 @@
         '<p class="share-hint">' + tx('Liječnik otvara poveznicu bez prijave i vidi samo ovaj izvještaj, kakav je u trenutku izrade. Kasniji upisi neće se vidjeti. Pošalji je samo liječniku.') + '</p>' +
         (ui.docErr ? '<span class="alert-err" role="alert">' + esc(ui.docErr) + '</span>' : '');
     }
-    var title = { print: 'Ispis', csv: 'Izvoz u CSV', link: 'Poveznica za liječnika' }[x.kind];
+    var title = { print: 'Ispis', csv: 'Izvoz u CSV', pdf: 'Izvoz u PDF', link: 'Poveznica za liječnika' }[x.kind];
     box.innerHTML = '<div class="export-panel" role="group" aria-labelledby="expTitle">' +
       '<strong id="expTitle">' + tx(title) + ' - ' + esc(child.name) + '</strong>' +
       '<div class="field"><label for="xWhat">' + tx('Sadržaj') + '</label><select id="xWhat" class="input" data-xfield="what">' +
@@ -2932,6 +2935,8 @@
       linkPart +
       '<div class="aside-actions"><button type="button" class="btn" data-action="export-cancel">' + tx('Odustani') + '</button>' +
       '<button type="button" class="btn' + (x.kind === 'csv' ? ' btn-primary' : '') + '" data-action="export-run" data-val="csv"' + (count ? '' : ' disabled') + '>' + EX_ICON.csv + tx('Preuzmi CSV') + '</button>' +
+      '<button type="button" class="btn' + (x.kind === 'pdf' ? ' btn-primary' : '') + '" data-action="export-run" data-val="pdf" data-fk="exp-run-pdf"' + (count && !ui.pdfBusy ? '' : ' disabled') + '>' +
+        EX_ICON.pdf + tx(ui.pdfBusy ? 'Izrađujem PDF…' : 'Preuzmi PDF') + '</button>' +
       '<button type="button" class="btn' + (x.kind === 'print' ? ' btn-primary' : '') + '" data-action="export-run" data-val="print"' + (count ? '' : ' disabled') + '>' + EX_ICON.print + tx('Ispiši') + '</button>' +
       (x.kind === 'link' ? '<button type="button" class="btn btn-primary" data-action="export-run" data-val="link" data-fk="exp-run-link"' + (count && !ui.docBusy ? '' : ' disabled') + '>' +
         ICON.link + tx(ui.docBusy ? 'Izrađujem…' : 'Napravi poveznicu') + '</button>' : '') +
@@ -3050,7 +3055,9 @@
     var child = activeChild(), x = ui.exp; if (!child || !x || !x.from || !x.to || x.from > x.to) return;
     var res = exportData(child, x);
     if (!res.count) return;
-    if (kind === 'csv') downloadCsv(child, x, res); else printReport(child, x, res);
+    if (kind === 'csv') downloadCsv(child, x, res);
+    else if (kind === 'pdf') downloadPdf(child, x, res);
+    else printReport(child, x, res);
   }
 
   function downloadCsv(child, x, res) {
@@ -3060,10 +3067,103 @@
     var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = 'tanjuric-' + res.kindName + '-' + norm(child.name).replace(/[^a-z0-9]+/g, '-') + '-' + x.from + '_' + x.to + '.csv';
+    a.download = exportFileName(child, x, res, 'csv');
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
     flash(tx('CSV je preuzet: {summary}.', { summary: res.summary }));
+  }
+
+  function exportFileName(child, x, res, ext) {
+    return 'tanjuric-' + res.kindName + '-' + norm(child.name).replace(/[^a-z0-9]+/g, '-') + '-' + x.from + '_' + x.to + '.' + ext;
+  }
+
+  // ---------- PDF ----------
+  // Isti sadržaj kao „Ispiši”, ali kao datoteka. PDF se slaže u pregledniku (pdfmake, MIT licenca,
+  // s fontom Roboto koji ima č, ć, đ, š, ž); podaci ne odlaze nikamo. Biblioteka (~1,7 MB) se
+  // učitava tek pri prvom PDF-u, uz provjeru integriteta (SRI).
+  var PDF_LIB = [
+    ['https://cdn.jsdelivr.net/npm/pdfmake@0.3.16/build/pdfmake.min.js', 'sha384-anj6SamiSsw6vdc+YIetN+6p4izvnuhC9LxwXb7C41yeIR2Rn3i3jJCeZ7yWNwCB'],
+    ['https://cdn.jsdelivr.net/npm/pdfmake@0.3.16/build/vfs_fonts.js', 'sha384-9S7Ilxk6Bury0z1E97Cu5/6L5cbtrw+G107/510IFVp+yr3HL03mhYwvDqMVryit']
+  ];
+  var pdfLib = null;
+  function loadPdfLib() {
+    if (!pdfLib) {
+      pdfLib = PDF_LIB.reduce(function (p, f) {
+        return p.then(function () {
+          return new Promise(function (resolve, reject) {
+            var s = document.createElement('script');
+            s.src = f[0]; s.integrity = f[1]; s.crossOrigin = 'anonymous';
+            s.onload = resolve; s.onerror = function () { s.remove(); reject(new Error('Nije učitano: ' + f[0])); };
+            document.head.appendChild(s);
+          });
+        });
+      }, Promise.resolve()).then(function () {
+        if (!window.pdfMake || !window.pdfMake.createPdf) throw new Error('pdfmake nije dostupan');
+        return window.pdfMake;
+      }).catch(function (err) { pdfLib = null; throw err; });
+    }
+    return pdfLib;
+  }
+
+  function pdfDoc(child, x, res) {
+    var known = knownOf(child);
+    var wide = res.head.length > 6;
+    var lineW = wide ? 774 : 527;   // A4 bez margina od 34 pt
+    var host = location.host.replace(/^www\./, '');
+    var rows = res.rows.map(function (r) { return r.map(function (c) { return c == null ? '' : String(c); }); });
+    // Kratki stupci (datum, vrijeme, doza…) dobivaju širinu sadržaja, a dulji dijele ostatak.
+    var widths = res.head.map(function (h, i) {
+      var longest = rows.reduce(function (m, r) { return Math.max(m, (r[i] || '').length); }, h.length);
+      return longest <= 14 ? 'auto' : '*';
+    });
+    if (widths.indexOf('*') < 0) widths[widths.length - 1] = '*';
+    var meta = [{ text: [tx('Razdoblje:') + ' ', { text: hrDate(x.from) + ' - ' + hrDate(x.to), bold: true }]
+      .concat(res.filters.length ? [' · ' + res.filters.join(' · ')] : []) }];
+    if (x.what === 'meals' || x.what === 'all') {
+      meta.push({ text: [tx('Poznate alergije:') + ' ', { text: known.length ? known.map(tx0).join(', ') : tx('nisu upisane'), bold: true }] });
+    }
+    meta.push(res.summary);
+    var cell = function () { return 3; };
+    return {
+      pageSize: 'A4', pageOrientation: wide ? 'landscape' : 'portrait', pageMargins: [34, 34, 34, 42],
+      info: { title: WHAT_LABEL[x.what] + ' - ' + child.name, creator: 'Tanjurić', producer: 'Tanjurić' },
+      defaultStyle: { font: 'Roboto', fontSize: 8.5, lineHeight: 1.15, color: '#17211F' },
+      content: [
+        { columns: [
+          { width: '*', fontSize: 9.5, stack: [{ text: WHAT_LABEL[x.what] + ' - ' + child.name, fontSize: 16, bold: true, margin: [0, 0, 0, 4] }].concat(meta) },
+          { width: 'auto', alignment: 'right', stack: [
+            { text: 'Tanjurić', bold: true, fontSize: 13, color: '#0F766E' },
+            { text: tx('Izrađeno {date}', { date: hrDate(isoOffset(0)) }), fontSize: 8, color: '#444444' }] }
+        ], columnGap: 16 },
+        { canvas: [{ type: 'line', x1: 0, y1: 0, x2: lineW, y2: 0, lineWidth: 1.5, lineColor: '#0F766E' }], margin: [0, 8, 0, 10] },
+        { table: { headerRows: 1, dontBreakRows: true, widths: widths,
+            body: [res.head.map(function (h) { return { text: h, bold: true, fillColor: '#E2F0EF' }; })].concat(rows) },
+          layout: { hLineWidth: function () { return 0.5; }, vLineWidth: function () { return 0.5; },
+            hLineColor: function () { return '#BBBBBB'; }, vLineColor: function () { return '#BBBBBB'; },
+            paddingLeft: function () { return 4; }, paddingRight: function () { return 4; }, paddingTop: cell, paddingBottom: cell } }
+      ],
+      footer: function (page, pages) {
+        return { margin: [34, 14, 34, 0], fontSize: 7.5, color: '#555555', columns: [
+          { width: '*', text: tx('Tanjurić pomaže voditi evidenciju i ne zamjenjuje liječničku procjenu.') + ' · ' + host },
+          { width: 'auto', text: tx('Stranica {n} od {total}', { n: page, total: pages }) }] };
+      }
+    };
+  }
+
+  function downloadPdf(child, x, res) {
+    if (ui.pdfBusy) return;
+    ui.pdfBusy = true; renderAside();
+    function back() { ui.pdfBusy = false; renderAside(); var b = $('[data-fk="exp-run-pdf"]'); if (b) b.focus(); }
+    loadPdfLib().then(function (pdfMake) {
+      return pdfMake.createPdf(pdfDoc(child, x, res)).download(exportFileName(child, x, res, 'pdf'));
+    }).then(function () {
+      back();
+      flash(tx('PDF je preuzet: {summary}.', { summary: res.summary }));
+    }).catch(function (err) {
+      console.error(err);
+      back();
+      flash(tx('PDF nije moguće napraviti. Provjeri internetsku vezu i pokušaj ponovno.'));
+    });
   }
 
   function printReport(child, x, res) {
