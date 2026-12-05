@@ -589,7 +589,7 @@ window.I18N.add('en', {
   'Upisuj usput': 'Add entries on the go',
   'Na mobitelu je gumb za novi upis uvijek pri ruci. Sve se samo sprema na tvoj račun.': 'On your phone, the new-entry button is always at hand. Everything saves to your account automatically.',
   'Pokaži liječniku': 'Show the doctor',
-  'Odaberi razdoblje, izdvoji obroke s reakcijom ili s određenim alergenom, pa ispiši izvještaj ili izvezi CSV.': 'Choose a date range, show only meals with a reaction or a specific allergen, then print a report or download a spreadsheet (CSV).',
+  'Odaberi razdoblje, izdvoji obroke s reakcijom ili s određenim alergenom, pa ispiši izvještaj, izvezi CSV ili liječniku pošalji poveznicu.': 'Choose a date range, show only meals with a reaction or a specific allergen, then print a report, download a spreadsheet (CSV) or send the doctor a link.',
   'Za pregled kod liječnika': 'For the doctor’s visit',
   'Obrasci koje je teško uočiti iz glave': 'Patterns that are hard to spot from memory',
   'Pregled za svako dijete pokazuje koliko je reakcija bilo u zadnjih tjedan dana i koji se alergeni najčešće javljaju u obrocima nakon kojih je bilo reakcije.': 'Each child’s overview shows how many reactions there were in the last week and which allergens appear most often in meals followed by a reaction.',
@@ -668,5 +668,24 @@ window.I18N.add('en', {
   'Plaćanje je prošlo, ali potvrda još nije stigla. Osvježi stranicu za minutu.': 'The payment went through, but the confirmation has not arrived yet. Refresh the page in a minute.',
   'Plaćanje se trenutno ne može otvoriti. Provjeri vezu i pokušaj ponovno.': 'Checkout cannot be opened right now. Check your connection and try again.',
   'Upravljanje pretplatom trenutno nije dostupno. Pokušaj ponovno.': 'Subscription management is not available right now. Try again.',
-  'Stanje pretplate nije moguće učitati.': 'The subscription status could not be loaded.'
+  'Stanje pretplate nije moguće učitati.': 'The subscription status could not be loaded.',
+
+  // poveznica za liječnika
+  'Poveznica za liječnika': 'Link for the doctor',
+  'Poveznice za liječnika': 'Links for the doctor',
+  'Poveznica vrijedi': 'Link is valid for',
+  '1 dan': '1 day',
+  'Liječnik otvara poveznicu bez prijave i vidi samo ovaj izvještaj, kakav je u trenutku izrade. Kasniji upisi neće se vidjeti. Pošalji je samo liječniku.': 'The doctor opens the link without signing in and sees only this report, as it is when you create it. Later entries won’t show. Send it only to the doctor.',
+  'Napravi poveznicu': 'Create link',
+  'Izrađujem…': 'Creating…',
+  'Izvještaj je prevelik za poveznicu. Odaberi kraće razdoblje ili manje sadržaja.': 'The report is too large for a link. Choose a shorter period or less content.',
+  'Poveznica za liječnika je spremna. Kopiraj je i pošalji liječniku.': 'The link for the doctor is ready. Copy it and send it to the doctor.',
+  'Za ovo dijete već postoji 20 važećih poveznica. Poništi neku od njih.': 'This child already has 20 active links. Cancel one of them first.',
+  'Poveznicu nije moguće napraviti. Provjeri internetsku vezu i pokušaj ponovno.': 'The link couldn’t be created. Check your internet connection and try again.',
+  'Vrijedi do {date}': 'Valid until {date}',
+  'još nije otvorena': 'not opened yet',
+  'otvorena {n}, zadnji put {date}': 'opened {n}, last on {date}',
+  '{n} put|{n} puta|{n} puta': 'once|{n} times',
+  'Poveznica je kopirana. Pošalji je liječniku.': 'Link copied. Send it to the doctor.',
+  'Izvještaj za dijete {name}: {title}': 'Report for {name}: {title}'
 });

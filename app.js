@@ -538,19 +538,28 @@
   function personName(p) { return p && (p.name || p.email) || tx('drugi korisnik'); }
   function inviteLink(token) { return location.origin + location.pathname + '?pozivnica=' + token; }
 
+  // Poveznice za liječnika (public.doctor_links): child_id -> [{ token, title, created_at, expires_at, views, last_viewed_at }].
+  // Token je iza # pa ne odlazi poslužitelju ni u Referer.
+  var doctorLinks = {};
+  function doctorUrl(token) { return location.origin + location.pathname.replace(/[^/]*$/, '') + 'izvjestaj.html#' + token; }
+
   function loadShares() {
     if (!sb || !auth.user) return Promise.resolve();
     var user = auth.user;
     return Promise.all([
       sb.rpc('child_shares').then(check),
-      sb.from('child_invites').select('token, child_id, expires_at').gt('expires_at', new Date().toISOString()).then(check)
+      sb.from('child_invites').select('token, child_id, expires_at').gt('expires_at', new Date().toISOString()).then(check),
+      sb.from('doctor_links').select('token, child_id, title, created_at, expires_at, views, last_viewed_at')
+        .gt('expires_at', new Date().toISOString()).order('created_at', { ascending: false })
+        .then(check).catch(function (err) { console.error('Poveznice za liječnika nisu dostupne', err); return { data: null }; })
     ]).then(function (r) {
       if (auth.user !== user) return;
-      var s = {}, inv = {};
+      var s = {}, inv = {}, dl = r[2].data ? {} : doctorLinks;
       (r[0].data || []).forEach(function (x) { s[x.child_id] = { owner: x.owner, members: x.members || [] }; });
       (r[1].data || []).forEach(function (x) { inv[x.child_id] = x; });
-      var changed = JSON.stringify([s, inv]) !== JSON.stringify([shares, invites]);
-      shares = s; invites = inv;
+      (r[2].data || []).forEach(function (x) { (dl[x.child_id] = dl[x.child_id] || []).push(x); });
+      var changed = JSON.stringify([s, inv, dl]) !== JSON.stringify([shares, invites, doctorLinks]);
+      shares = s; invites = inv; doctorLinks = dl;
       if (changed) { renderChildren(); renderAside(); }
     }).catch(function (err) { console.error('Podaci o dijeljenju nisu dostupni', err); });
   }
@@ -1014,6 +1023,7 @@
     medForm: null, medEditingId: null, confirmMedDeleteId: null,
     confirmChildDeleteId: null, picking: false, occEdit: null, exp: null,
     invite: null, shareConfirm: null, shareBusy: false, shareErr: '',
+    docShow: null, docBusy: false, docErr: '',   // poveznica za liječnika: token prikazan s poljem za kopiranje
     sheet: null   // mobitel: id kartice bočnog stupca otvorene u donjem panelu
   };
   try {
@@ -1831,6 +1841,7 @@
     $('#dataCard').hidden = !child;
     if (ui.exp && child && ui.exp.medId && !medById(ui.exp.medId)) ui.exp.medId = '';
     renderExport(child);
+    renderDoctorLinks(child);
     renderChildDelete(child);
     renderShareCard(child);
     renderMedCard(child);
@@ -2783,7 +2794,7 @@
   }
   function newExport(kind, child) {
     var x = { kind: kind, what: ui.tab, preset: '30', from: '', to: '', reactOnly: false, allergen: '', medId: '', feverOnly: false, noAp: !!ui.hideAp,
-      incMeals: true, incDoses: true, incTemps: true };
+      incMeals: true, incDoses: true, incTemps: true, days: '7' };
     setPreset(x, '30', child);
     return x;
   }
@@ -2865,10 +2876,14 @@
     var box = $('#exportBox');
     if (!child) { box.innerHTML = ''; return; }
     var x = ui.exp;
+    var canLink = canDoctorLink(child);
+    if (x && x.kind === 'link' && !canLink) x = ui.exp = null;
     if (!x) {
       box.innerHTML = '<div class="aside-actions">' +
         '<button type="button" class="btn" data-action="export-open" data-val="csv" data-fk="exp-open-csv">' + EX_ICON.csv + tx('Izvezi CSV') + '</button>' +
-        '<button type="button" class="btn" data-action="export-open" data-val="print" data-fk="exp-open-print">' + EX_ICON.print + tx('Ispiši') + '</button></div>';
+        '<button type="button" class="btn" data-action="export-open" data-val="print" data-fk="exp-open-print">' + EX_ICON.print + tx('Ispiši') + '</button>' +
+        (canLink ? '<button type="button" class="btn" data-action="export-open" data-val="link" data-fk="exp-open-link">' + ICON.link + tx('Poveznica za liječnika') + '</button>' : '') +
+        '</div>';
       return;
     }
     var bad = !x.from || !x.to || x.from > x.to;
@@ -2894,8 +2909,16 @@
         (x.incDoses ? check('noAp', tx('Terapije bez antipiretika'), x.noAp) : '');
     }
     var count = res ? res.count : 0;
+    var linkPart = '';
+    if (x.kind === 'link') {
+      linkPart = '<div class="field"><label for="xDays">' + tx('Poveznica vrijedi') + '</label><select id="xDays" class="input" data-xfield="days">' +
+        opt('1', tx('1 dan'), x.days) + opt('7', tx('7 dana'), x.days) + opt('30', tx('30 dana'), x.days) + '</select></div>' +
+        '<p class="share-hint">' + tx('Liječnik otvara poveznicu bez prijave i vidi samo ovaj izvještaj, kakav je u trenutku izrade. Kasniji upisi neće se vidjeti. Pošalji je samo liječniku.') + '</p>' +
+        (ui.docErr ? '<span class="alert-err" role="alert">' + esc(ui.docErr) + '</span>' : '');
+    }
+    var title = { print: 'Ispis', csv: 'Izvoz u CSV', link: 'Poveznica za liječnika' }[x.kind];
     box.innerHTML = '<div class="export-panel" role="group" aria-labelledby="expTitle">' +
-      '<strong id="expTitle">' + tx(x.kind === 'print' ? 'Ispis' : 'Izvoz u CSV') + ' - ' + esc(child.name) + '</strong>' +
+      '<strong id="expTitle">' + tx(title) + ' - ' + esc(child.name) + '</strong>' +
       '<div class="field"><label for="xWhat">' + tx('Sadržaj') + '</label><select id="xWhat" class="input" data-xfield="what">' +
         ['all', 'meals', 'doses', 'temps'].map(function (k) { return opt(k, WHAT_LABEL[k], x.what); }).join('') + '</select></div>' +
       '<fieldset><legend>' + tx('Razdoblje') + '</legend><div class="chips">' + PRESETS.map(function (p) {
@@ -2906,9 +2929,121 @@
       extra +
       (bad ? '<div class="alert-err" role="alert">' + tx('Odaberi razdoblje: datum „Od” mora biti prije datuma „Do”.') + '</div>'
         : '<p class="export-count" role="status">' + (count ? esc(res.summary) : tx('Za odabrane filtre nema zapisa.')) + '</p>') +
+      linkPart +
       '<div class="aside-actions"><button type="button" class="btn" data-action="export-cancel">' + tx('Odustani') + '</button>' +
       '<button type="button" class="btn' + (x.kind === 'csv' ? ' btn-primary' : '') + '" data-action="export-run" data-val="csv"' + (count ? '' : ' disabled') + '>' + EX_ICON.csv + tx('Preuzmi CSV') + '</button>' +
-      '<button type="button" class="btn' + (x.kind === 'print' ? ' btn-primary' : '') + '" data-action="export-run" data-val="print"' + (count ? '' : ' disabled') + '>' + EX_ICON.print + tx('Ispiši') + '</button></div></div>';
+      '<button type="button" class="btn' + (x.kind === 'print' ? ' btn-primary' : '') + '" data-action="export-run" data-val="print"' + (count ? '' : ' disabled') + '>' + EX_ICON.print + tx('Ispiši') + '</button>' +
+      (x.kind === 'link' ? '<button type="button" class="btn btn-primary" data-action="export-run" data-val="link" data-fk="exp-run-link"' + (count && !ui.docBusy ? '' : ' disabled') + '>' +
+        ICON.link + tx(ui.docBusy ? 'Izrađujem…' : 'Napravi poveznicu') + '</button>' : '') +
+      '</div></div>';
+  }
+
+  // ---------- poveznica za liječnika ----------
+  // Snimka izvještaja (isti retci kao CSV i ispis) sprema se u public.doctor_links;
+  // liječnik je otvara na izvjestaj.html#<token> bez prijave (supabase/migrations/20261205120000_doctor_links.sql).
+  var DOC_MAX = 450000;   // znakova JSON-a; baza prima najviše 500 000 bajtova
+  function canDoctorLink(child) { return !!(child && !child.demo && sb && auth.user); }
+
+  function doctorSnapshot(child, x, res) {
+    var known = knownOf(child);
+    return {
+      v: 1, lang: LANG, child: child.name, what: WHAT_LABEL[x.what], from: x.from, to: x.to,
+      period: hrDate(x.from) + ' - ' + hrDate(x.to), filters: res.filters,
+      known: (x.what === 'meals' || x.what === 'all') ? (known.length ? known.map(tx0).join(', ') : tx('nisu upisane')) : null,
+      summary: res.summary, head: res.head,
+      rows: res.rows.map(function (r) { return r.map(function (c) { return c == null ? '' : String(c); }); })
+    };
+  }
+
+  function createDoctorLink() {
+    var child = activeChild(), x = ui.exp;
+    if (!canDoctorLink(child) || !x || ui.docBusy || !x.from || !x.to || x.from > x.to) return;
+    var res = exportData(child, x);
+    if (!res.count) return;
+    function fail(msg) { ui.docBusy = false; ui.docErr = msg; renderAside(); var b = $('[data-fk="exp-run-link"]'); if (b) b.focus(); }
+    if (isMine(child) && (!synced.children || !synced.children[child.id])) {
+      scheduleSync(0);
+      return fail(tx('Dijete se još sprema na poslužitelj. Pokušaj ponovno za trenutak.'));
+    }
+    var snap = doctorSnapshot(child, x, res);
+    if (JSON.stringify(snap).length > DOC_MAX) return fail(tx('Izvještaj je prevelik za poveznicu. Odaberi kraće razdoblje ili manje sadržaja.'));
+    ui.docBusy = true; ui.docErr = ''; renderAside();
+    sb.rpc('create_doctor_link', {
+      p_owner_id: ownerOf(child.id), p_child_id: child.id, p_days: Number(x.days) || 7,
+      p_title: snap.what + ' · ' + snap.period, p_report: snap
+    }).then(check).then(function (r) {
+      var link = r.data;
+      (doctorLinks[child.id] = doctorLinks[child.id] || []).unshift(link);
+      ui.docBusy = false; ui.exp = null; ui.docShow = link.token;
+      renderAside();
+      var c = $('[data-fk="doc-copy-' + link.token + '"]'); if (c) c.focus();
+      flash(tx('Poveznica za liječnika je spremna. Kopiraj je i pošalji liječniku.'));
+    }).catch(function (err) {
+      console.error(err);
+      fail(err && err.code === '54000'
+        ? tx('Za ovo dijete već postoji 20 važećih poveznica. Poništi neku od njih.')
+        : tx('Poveznicu nije moguće napraviti. Provjeri internetsku vezu i pokušaj ponovno.'));
+    });
+  }
+
+  function renderDoctorLinks(child) {
+    var box = $('#doctorBox'); if (!box) return;
+    var now = new Date().toISOString();
+    var list = canDoctorLink(child) ? (doctorLinks[child.id] || []).filter(function (l) { return l.expires_at > now; }) : [];
+    if (!list.length) { box.innerHTML = ''; box.hidden = true; return; }
+    box.hidden = false;
+    box.innerHTML = '<h3 id="docTitle">' + ICON.link + tx('Poveznice za liječnika') + '</h3>' +
+      '<ul class="doc-list" aria-labelledby="docTitle">' + list.map(function (l) {
+        var seen = l.views
+          ? tx('otvorena {n}, zadnji put {date}', { n: txp(l.views, '{n} put|{n} puta|{n} puta'), date: hrDate(toIso(new Date(l.last_viewed_at))) })
+          : tx('još nije otvorena');
+        var open = ui.docShow === l.token;
+        return '<li class="doc-item' + (open ? ' open' : '') + '">' +
+          '<span class="doc-name">' + esc(l.title) + '</span>' +
+          '<span class="share-hint">' + esc(tx('Vrijedi do {date}', { date: hrDate(toIso(new Date(l.expires_at))) })) + ' · ' + esc(seen) + '</span>' +
+          (open ? '<input id="docLink" class="input" type="text" readonly value="' + esc(doctorUrl(l.token)) + '" aria-label="' + esc(tx('Poveznica za liječnika')) + '">' : '') +
+          '<div class="aside-actions">' +
+          '<button type="button" class="btn' + (open ? ' btn-primary' : '') + '" data-action="doc-copy" data-id="' + esc(l.token) + '" data-fk="doc-copy-' + esc(l.token) + '">' + ICON.link + tx('Kopiraj') + '</button>' +
+          (navigator.share ? '<button type="button" class="btn" data-action="doc-send" data-id="' + esc(l.token) + '">' + tx('Pošalji…') + '</button>' : '') +
+          '<button type="button" class="btn-link grey" data-action="doc-cancel" data-id="' + esc(l.token) + '"' + (ui.docBusy ? ' disabled' : '') + '>' + tx('Poništi') + '</button>' +
+          '</div></li>';
+      }).join('') + '</ul>';
+  }
+
+  function doctorAction(a, token) {
+    var child = activeChild(); if (!child || !sb) return;
+    var list = doctorLinks[child.id] || [], link = list.filter(function (l) { return l.token === token; })[0];
+    if (!link) return;
+    switch (a) {
+      case 'doc-copy': {
+        var url = doctorUrl(token);
+        var copied = navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject(new Error('clipboard'));
+        copied.then(function () { flash(tx('Poveznica je kopirana. Pošalji je liječniku.')); }).catch(function () {
+          ui.docShow = token; renderAside();
+          var inp = $('#docLink'); if (inp) { inp.focus(); inp.select(); }
+          flash(tx('Poveznica je označena - kopiraj je i pošalji.'));
+        });
+        break;
+      }
+      case 'doc-send':
+        if (!navigator.share) return;
+        navigator.share({ title: 'Tanjurić', text: tx('Izvještaj za dijete {name}: {title}', { name: child.name, title: link.title }), url: doctorUrl(token) })
+          .catch(function () { /* korisnik je odustao */ });
+        break;
+      case 'doc-cancel':
+        ui.docBusy = true; renderAside();
+        sb.from('doctor_links').delete().eq('token', token).then(check).then(function () {
+          doctorLinks[child.id] = list.filter(function (l) { return l.token !== token; });
+          if (ui.docShow === token) ui.docShow = null;
+          ui.docBusy = false; renderAside();
+          flash(tx('Poveznica je poništena i više ne vrijedi.'));
+          var next = $('[data-action="doc-copy"]') || $('[data-fk="exp-open-link"]'); if (next) next.focus();
+        }).catch(function (err) {
+          console.error(err); ui.docBusy = false; renderAside();
+          flash(tx('Poništavanje nije uspjelo. Pokušaj ponovno.'));
+        });
+        break;
+    }
   }
 
   function runExport(kind) {
@@ -2977,6 +3112,7 @@
     var a = b.getAttribute('data-action'), v = b.getAttribute('data-val'), id = b.getAttribute('data-id');
     var f = ui.form;
     if (/^share-/.test(a)) { shareAction(a, id); return; }
+    if (/^doc-/.test(a)) { doctorAction(a, id); return; }
     switch (a) {
       case 'sheet-open': openSheet(v); break;
       case 'sheet-close': closeSheet(true); break;
@@ -3236,12 +3372,12 @@
       case 'sub-portal': openPortal('overview'); break;
       case 'sub-cancel': openPortal('cancel'); break;
       case 'export-open':
-        ui.exp = newExport(v, activeChild()); renderAside();
+        ui.exp = newExport(v, activeChild()); ui.docErr = ''; renderAside();
         if ($('#xWhat')) $('#xWhat').focus();
         break;
       case 'export-cancel': {
         var wasKind = ui.exp ? ui.exp.kind : 'csv';
-        ui.exp = null; renderAside();
+        ui.exp = null; ui.docErr = ''; renderAside();
         var eo = document.querySelector('[data-fk="exp-open-' + wasKind + '"]'); if (eo) eo.focus();
         break;
       }
@@ -3250,7 +3386,7 @@
         setPreset(ui.exp, v, activeChild()); renderAside();
         var ep = document.querySelector('[data-fk="exp-preset-' + v + '"]'); if (ep) ep.focus();
         break;
-      case 'export-run': runExport(v); break;
+      case 'export-run': if (v === 'link') createDoctorLink(); else runExport(v); break;
     }
   });
 
@@ -3466,7 +3602,7 @@
     if (auth.ready && (user && user.id) === (auth.user && auth.user.id)) return;
     auth.ready = true;
     auth.user = user; photoUrls = {}; closeLightbox();
-    data = emptyData(); synced = {}; shares = {}; invites = {};
+    data = emptyData(); synced = {}; shares = {}; invites = {}; doctorLinks = {}; ui.docShow = null;
     push.sub = null; push.prefs = null; push.err = ''; push.busy = false;
     ui.form = null; ui.editingId = null; ui.formKind = null; ui.legacy = null; ui.addingChild = false;
     ui.invite = null; ui.shareConfirm = null; ui.shareErr = ''; ui.shareBusy = false;
