@@ -55,6 +55,7 @@
     people: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16.5 14.2c2.4.2 4 1.7 4.5 4.3"/></svg>',
     bell: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9z"/><path d="M10 20a2.2 2.2 0 0 0 4 0"/></svg>',
     card: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg>',
+    star: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
     link: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
     search: '<svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#A9B4B1" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
   };
@@ -348,6 +349,12 @@
       // RLS je odbio upis: vjerojatno je pristup podijeljenom djetetu prestao - osvježi pa
       // mergeServer() makne dijete i njegove neposlane izmjene.
       if (err && err.code === '42501') refreshFromServer(true);
+      // Dijete dodano bez mreže dok se činilo da Premium vrijedi, a poslužitelj ga sad odbija (više djece).
+      // Ostaje na uređaju i šalje se čim Premium opet vrijedi.
+      if (isPremErr(err)) {
+        loadPremium();
+        if (!sync.premWarned) { sync.premWarned = true; flash(tx('Novo dijete nije spremljeno na poslužitelj: za više djece potreban je Premium.')); }
+      }
     });
   }
   function check(res) { if (res.error) throw res.error; return res; }
@@ -525,7 +532,12 @@
       if (!childById(data.activeChild)) data.activeChild = data.children.length ? data.children[0].id : null;
       if (!data.children.length) ui.addingChild = true;
       renderAll();
-      if (lost.length) flash(tx('Dijete {name} više nije dostupno na tvom računu.', { name: lost.map(function (c) { return c.name; }).join(', ') }));
+      if (lost.length) loadShares().then(function () {
+        var names = lost.map(function (c) { return c.name; }).join(', ');
+        var paused = lost.every(function (c) { return shares[c.id] && shares[c.id].paused; });
+        flash(paused ? tx('Dnevnik za dijete {name} je pauziran dok vlasnik ne obnovi Premium.', { name: names })
+          : tx('Dijete {name} više nije dostupno na tvom računu.', { name: names }));
+      });
       if (sync.state !== 'ok') scheduleSync(0);
       return true;
     }).catch(function (err) { refreshing = false; console.error('Osvježavanje nije uspjelo', err); return false; });
@@ -533,7 +545,13 @@
 
   // ---------- dijeljenje: stanje, pozivnice ----------
   var INVITE_KEY = 'tanjuric.invite';
-  var shares = {};    // child_id -> { owner: {id,name,email}, members: [{id,name,email,since}] }
+  // child_id -> { owner: {id,name,email}, ownerId, members: [{id,name,email,since}], paused, childName }
+  // paused: vlasnik nema Premium, pa članovi do obnove ne vide dijete (pravila u bazi).
+  var shares = {};
+  function pausedForMe() {
+    var me = myId();
+    return Object.keys(shares).map(function (id) { return shares[id]; }).filter(function (s) { return s.paused && s.ownerId !== me; });
+  }
   var invites = {};   // child_id -> { token, expires_at } (samo za vlastitu djecu)
   function personName(p) { return p && (p.name || p.email) || tx('drugi korisnik'); }
   function inviteLink(token) { return location.origin + location.pathname + '?pozivnica=' + token; }
@@ -555,12 +573,14 @@
     ]).then(function (r) {
       if (auth.user !== user) return;
       var s = {}, inv = {}, dl = r[2].data ? {} : doctorLinks;
-      (r[0].data || []).forEach(function (x) { s[x.child_id] = { owner: x.owner, members: x.members || [] }; });
+      (r[0].data || []).forEach(function (x) {
+        s[x.child_id] = { owner: x.owner, ownerId: x.owner_id, members: x.members || [], paused: !!x.paused, childName: x.child_name || '' };
+      });
       (r[1].data || []).forEach(function (x) { inv[x.child_id] = x; });
       (r[2].data || []).forEach(function (x) { (dl[x.child_id] = dl[x.child_id] || []).push(x); });
       var changed = JSON.stringify([s, inv, dl]) !== JSON.stringify([shares, invites, doctorLinks]);
       shares = s; invites = inv; doctorLinks = dl;
-      if (changed) { renderChildren(); renderAside(); }
+      if (changed) { renderChildren(); renderDemoBanner(); renderAside(); }
     }).catch(function (err) { console.error('Podaci o dijeljenju nisu dostupni', err); });
   }
 
@@ -722,12 +742,57 @@
     });
   }
 
+  // ---------- Premium ----------
+  // Stanje dolazi iz premium_status() (supabase/migrations/20261207120000_premium.sql):
+  // Paddle pretplata, ručna dodjela iz administracije ili probni rok od 14 dana.
+  // Bez Premiuma popisi i Pregled pokazuju zadnjih FREE_DAYS dana, a PDF, ispis i poveznica za
+  // liječnika samo razdoblje unutar njih. CSV uvijek daje sve. Poslužitelj sam provodi ono što ima
+  // trošak ili vrijednost: dijeljenje, podsjetnike, fotografije, broj djece i raspon poveznice.
+  var FREE_DAYS = 30;
+  var prem = { loaded: false, on: false, source: null, until: null, trialEnd: null };
+  function premKey() { return 'tanjuric.prem.' + myId(); }
+  // Dok stanje još nije stiglo (ni iz predmemorije), ništa se ne zaključava: poslužitelj ionako provjerava.
+  function hasPremium() { return !prem.loaded || prem.on; }
+  // Za podijeljeno dijete vrijedi Premium vlasnika; dijete se vidi samo dok ga vlasnik ima.
+  function childPremium(child) { return !child || child.demo || !isMine(child) || hasPremium(); }
+  function freeFrom() { return isoOffset(-(FREE_DAYS - 1)); }
+  function viewFrom(child) { return childPremium(child) ? '' : freeFrom(); }
+  function ownChildCount() { return data.children.filter(function (c) { return !c.demo && isMine(c); }).length; }
+  function canAddChild() { return hasPremium() || ownChildCount() < 1; }
+  function setPrem(d) {
+    d = d || {};
+    prem = { loaded: true, on: !!d.on, source: d.source || null, until: d.until || null, trialEnd: d.trial_end || null };
+  }
+  function loadPremium() {
+    if (!sb || !auth.user) return Promise.resolve();
+    var user = auth.user;
+    return sb.rpc('premium_status').then(check).then(function (res) {
+      if (auth.user !== user) return;
+      var before = JSON.stringify(prem);
+      setPrem(res.data);
+      writeJson(premKey(), res.data || {});
+      if (JSON.stringify(prem) !== before) { renderAll(); loadShares(); }
+    }).catch(function (err) { console.error('Stanje Premiuma nije moguće učitati', err); });
+  }
+  // Kratka napomena i gumb koji otvara karticu pretplate.
+  function premiumHint(text) {
+    return '<div class="prem-hint"><span>' + esc(text) + '</span>' +
+      '<button type="button" class="btn btn-prem" data-action="prem-open">' + ICON.star + tx('Tanjurić Premium') + '</button></div>';
+  }
+  function openPremium() {
+    var card = $('#subCard'); if (!card || card.hidden) return;
+    if (mqSheet.matches) openSheet('subCard');
+    else card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    var b = card.querySelector('[data-fk="sub-checkout-year"]') || card.querySelector('button');
+    if (b && !mqSheet.matches) b.focus({ preventScroll: true });
+  }
+  function isPremErr(err) { return !!(err && err.code === 'PREM1'); }
+
   // ---------- pretplata (Paddle) ----------
-  // Zasad samo za administratore: model pretplate još nije odlučen, a Paddle radi u sandboxu.
   // Paddle je prodavač (Merchant of Record): Paddle.js otvara njegov checkout, a stanje pretplate
   // stiže webhookom (Edge Function paddle-webhook) u public.subscriptions, koju ovdje samo čitamo.
   // Paddle.js se učitava tek na klik „Pretplati se”, pa ostali korisnici ne učitavaju ništa s Paddlea.
-  var PADDLE = CFG.paddle && CFG.paddle.token && CFG.paddle.priceId ? CFG.paddle : null;
+  var PADDLE = CFG.paddle && CFG.paddle.token && CFG.paddle.prices && (CFG.paddle.prices.month || CFG.paddle.prices.year) ? CFG.paddle : null;
   var SUB_LIVE = { active: true, trialing: true, past_due: true };
   var billing = { admin: false, loaded: false, rows: [], busy: false, err: '', waitUntil: 0, paddleP: null };
 
@@ -738,7 +803,7 @@
     })[0] || null;
   }
   function loadBilling() {
-    if (!sb || !auth.user || !billing.admin) return Promise.resolve();
+    if (!sb || !auth.user) return Promise.resolve();
     var user = auth.user;
     return sb.from('subscriptions')
       .select('id, status, billing_interval, current_period_end, trial_end, cancel_at, canceled_at, updated_at')
@@ -786,6 +851,7 @@
       var s = currentSub();
       if (s && SUB_LIVE[s.status]) {
         billing.waitUntil = 0; renderSubCard();
+        loadPremium();
         flash(tx('Pretplata je aktivna.'));
       } else if (Date.now() > billing.waitUntil) {
         billing.waitUntil = 0;
@@ -796,8 +862,9 @@
       }
     });
   }
-  function startCheckout() {
-    if (!PADDLE || !auth.user || billing.busy) return;
+  function startCheckout(plan) {
+    var priceId = PADDLE && PADDLE.prices[plan];
+    if (!priceId || !auth.user || billing.busy) return;
     var user = auth.user;
     billing.busy = true; billing.err = ''; renderSubCard();
     loadPaddle().then(function (P) {
@@ -807,7 +874,7 @@
       var settings = { displayMode: 'overlay', theme: 'light', allowLogout: false };
       if (I18N.lang === 'en') settings.locale = 'en';
       P.Checkout.open({
-        items: [{ priceId: PADDLE.priceId, quantity: 1 }],
+        items: [{ priceId: priceId, quantity: 1 }],
         customer: user.email ? { email: user.email } : undefined,
         customData: { user_id: user.id },   // webhook po ovome povezuje pretplatu s računom
         settings: settings
@@ -846,16 +913,35 @@
     // hrvatski datum završava točkom („24. prosinca 2026.”), a rečenica u koju ide ima svoju
     return isNaN(d) ? '' : d.toLocaleDateString(I18N.lang === 'en' ? 'en-GB' : 'hr-HR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\.$/, '');
   }
+  // Cijene su u Paddleu (config.js paddle.prices); ovdje su samo za prikaz, pa ih pri promjeni treba uskladiti.
+  var PLAN_LABEL = { year: '24,99 € godišnje', month: '3,99 € mjesečno' };
+  var PREM_PERKS = [
+    'Cijela povijest u popisima i Pregledu, ne samo zadnjih 30 dana',
+    'PDF, ispis i poveznica za liječnika za bilo koje razdoblje',
+    'Dijeljenje dnevnika s drugim roditeljem',
+    'Podsjetnici za terapije',
+    'Fotografije obroka',
+    'Više djece'
+  ];
+  function plansHtml(busy) {
+    if (!PADDLE) return '<p class="hint">' + tx('Pretplata još nije dostupna.') + '</p>';
+    return '<div class="sub-plans">' + ['year', 'month'].filter(function (p) { return PADDLE.prices[p]; }).map(function (p) {
+      return '<button type="button" class="btn' + (p === 'year' ? ' btn-primary' : '') + '" data-action="sub-checkout" data-val="' + p + '" data-fk="sub-checkout-' + p + '"' + busy + '>' +
+        (p === 'year' ? ICON.star : '') + esc(tx(PLAN_LABEL[p])) + (p === 'year' ? '<span class="sub-save">' + tx('uštedi 48 %') + '</span>' : '') + '</button>';
+    }).join('') + '</div>' +
+      '<span class="hint">' + tx(billing.busy ? 'Otvaram plaćanje…' : 'Plaćanje, račune i PDV vodi Paddle, naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.') + '</span>';
+  }
   function renderSubCard() {
     var el = $('#subCard'); if (!el) return;
-    var show = !!(sb && auth.user && billing.admin && PADDLE);
+    var show = !!(sb && auth.user);
     el.hidden = !show;
     if (!show) { el.innerHTML = ''; return; }
     var busy = billing.busy ? ' disabled' : '';
-    var html = '<h2>' + ICON.card + tx('Pretplata') + '</h2>' +
-      '<p class="hint">' + tx('Probno razdoblje razvoja: vidljivo samo administratorima, plaćanje je u Paddleovom sandboxu (testne kartice, bez naplate).') + '</p>';
+    var html = '<h2>' + ICON.star + tx('Pretplata') + '</h2>' +
+      (PADDLE && PADDLE.env === 'sandbox' ? '<p class="hint">' + tx('Probni rad: plaćanje je u Paddleovom sandboxu (testne kartice, bez naplate).') + '</p>' : '');
     var s = currentSub();
-    if (!billing.loaded && !billing.err) {
+    var perks = '<ul class="sub-perks">' + PREM_PERKS.map(function (p) { return '<li>' + ICON.check + esc(tx(p)) + '</li>'; }).join('') + '</ul>';
+    if ((!billing.loaded || !prem.loaded) && !billing.err) {
       html += '<p class="hint">' + tx('Učitavam…') + '</p>';
     } else if (billing.waitUntil) {
       html += '<p class="share-lead" role="status">' + tx('Potvrđujem plaćanje…') + '</p>';
@@ -883,11 +969,20 @@
         (s.cancel_at || s.status === 'paused' ? '' : '<button type="button" class="btn-link grey" data-action="sub-cancel" data-fk="sub-cancel"' + busy + '>' +
           tx('Otkaži pretplatu') + '</button>') + '</div>' +
         '<span class="hint">' + tx('Otvara se Paddleov portal: računi, promjena kartice i otkazivanje.') + '</span>';
+    } else if (prem.on && prem.source === 'admin') {
+      html += '<div class="sub-status"><span class="badge ok">' + tx('Premium') + '</span><span class="share-lead">' +
+        esc(prem.until ? tx('Premium ti je dodijeljen do {date}.', { date: subDate(prem.until) }) : tx('Premium ti je dodijeljen bez vremenskog ograničenja.')) + '</span></div>' +
+        (prem.until ? plansHtml(busy) : '');
+    } else if (prem.on) {
+      html += '<div class="sub-status"><span class="badge ok">' + tx('Probno razdoblje') + '</span><span class="share-lead">' +
+        esc(tx('Premium besplatno do {date}. Nakon toga nastavljaš uz pretplatu ili u besplatnoj verziji, bez gubitka podataka.', { date: subDate(prem.until) })) + '</span></div>' +
+        perks + plansHtml(busy);
     } else {
-      html += '<p class="share-lead">' + tx('Tanjurić Premium. Plaćanje, račune i PDV vodi Paddle, naš ovlašteni prodavač.') + '</p>' +
+      html += '<p class="share-lead">' + esc(prem.trialEnd && new Date(prem.trialEnd) < new Date()
+        ? tx('Probno razdoblje završilo je {date}. Svi zapisi su sačuvani; uz Premium opet dobivaš:', { date: subDate(prem.trialEnd) })
+        : tx('Bilježenje je uvijek besplatno. Uz Premium dobivaš:')) + '</p>' +
         (s ? '<p class="hint">' + tx('Prethodna pretplata je završila.') + '</p>' : '') +
-        '<div class="sub-actions"><button type="button" class="btn btn-primary" data-action="sub-checkout" data-fk="sub-checkout"' + busy + '>' +
-        ICON.card + tx(billing.busy ? 'Otvaram…' : 'Pretplati se') + '</button></div>';
+        perks + plansHtml(busy);
     }
     if (billing.err) html += '<span class="alert-err" role="alert">' + esc(billing.err) + '</span>';
     el.innerHTML = html;
@@ -900,7 +995,15 @@
     el.hidden = !show;
     if (!show) { el.innerHTML = ''; return; }
     var html = '<h2>' + ICON.bell + tx('Podsjetnici') + '</h2>';
-    if (!pushSupported()) {
+    if (!childPremium(child)) {
+      // Obavijesti šalje poslužitelj samo uz Premium (push_due); pretplata uređaja ostaje za obnovu.
+      html += pushOn()
+        ? '<p class="share-lead">' + tx('Podsjetnici su pauzirani jer Premium više nije aktivan. Obnovom se opet uključuju na ovom uređaju.') + '</p>' +
+          premiumHint(tx('Podsjetnici su dio Premiuma.')) +
+          '<button type="button" class="btn-link grey" data-action="push-off" data-fk="push-off">' + tx('Isključi na ovom uređaju') + '</button>'
+        : '<p class="share-lead">' + tx('Obavijest na ovom uređaju kad je vrijeme za svakodnevnu terapiju, kad prođe razmak do sljedeće doze i kad drugi roditelj upiše lijek.') + '</p>' +
+          premiumHint(tx('Podsjetnici su dio Premiuma.'));
+    } else if (!pushSupported()) {
       html += '<p class="share-lead">' + (isIos() && !isStandalone()
         ? tx('Na iPhoneu podsjetnici rade kad Tanjurić dodaš na početni zaslon: u Safariju dodirni Dijeli, zatim „Dodaj na početni zaslon”, pa otvori Tanjurić odande.')
         : tx('Ovaj preglednik ne podržava obavijesti.')) + '</p>';
@@ -922,7 +1025,7 @@
 
   // Podsjetnik kad prođe razmak: trenutak (ms) ili 0 ako ga za taj lijek i vrijeme nema smisla nuditi.
   function remindTarget(m, date, time) {
-    if (!pushOn() || !m || !m.interval || !date || !time) return 0;
+    if (!pushOn() || !m || !childPremium(childById(m.childId)) || !m.interval || !date || !time) return 0;
     var at = stamp(date, time) + Number(m.interval) * 3600000;
     return at > Date.now() + 60000 ? at : 0;
   }
@@ -977,6 +1080,7 @@
     }).catch(function (err) {
       console.error(err);
       inv.busy = false;
+      if (isPremErr(err)) { inv.status = 'paused'; inv.err = ''; renderDemoBanner(); return; }
       inv.err = tx('Prihvaćanje pozivnice nije uspjelo. Pozivnica je možda istekla ili je već iskorištena.');
       renderDemoBanner();
     });
@@ -993,6 +1097,9 @@
         '<button type="button" class="btn-link" data-action="invite-dismiss"' + (inv.busy ? ' disabled' : '') + '>' + tx('Odbij') + '</button>';
     } else if (inv.status === 'own') {
       body = tx('Ovo je pozivnica za tvoje dijete {child}. Pošalji poveznicu drugom roditelju da je otvori na svom računu.', { child: child });
+      actions = '<button type="button" class="btn-link" data-action="invite-dismiss">' + tx('U redu') + '</button>';
+    } else if (inv.status === 'paused') {
+      body = tx('{who} te poziva da zajedno vodite dnevnik za dijete {child}, ali dijeljenje je dio Premiuma, koji {who} trenutno nema. Poziv možeš prihvatiti kad {who} obnovi Premium: otvori istu poveznicu ponovno.', { who: who, child: child });
       actions = '<button type="button" class="btn-link" data-action="invite-dismiss">' + tx('U redu') + '</button>';
     } else {
       body = tx('Pozivnica ne vrijedi: istekla je ili je već iskorištena. Zamoli roditelja da ti pošalje novu poveznicu.');
@@ -1090,14 +1197,23 @@
       '<span class="sr-only"> ' + tx('upise') + '</span></button><span class="muted">' + tx('Još {days}', { days: rest.length + ' ' + plural(rest.length, 'dan', 'dana', 'dana') }) +
       ' · ' + n + ' ' + plural(n, 'upis', 'upisa', 'upisa') + (next < rest.length ? ' ' + tx('(sljedećih {n} dana)', { n: next }) : '') + '</span></div>';
   }
-  function daysHtml(list, itemHtml, forms) {
+  // tail: napomena na samom kraju popisa (npr. o starijim zapisima), kad su prikazani svi dani
+  function daysHtml(list, itemHtml, forms, tail) {
     var groups = groupByDay(list), shown = shownDays(groups);
     return shown.map(function (g) {
       var l = dayLabel(g.date);
       return '<section class="day"><div class="day-head"><h2>' + esc(l.rel) + '</h2><span class="muted" style="font-size:14px">' + esc(l.full) + '</span>' +
         '<span class="n">' + g.items.length + ' ' + plural(g.items.length, forms[0], forms[1], forms[2]) + '</span></div>' +
         g.items.map(itemHtml).join('') + '</section>';
-    }).join('<div style="height:10px"></div>') + moreHtml(groups, shown, function (g) { return g.items.length; });
+    }).join('<div style="height:10px"></div>') + moreHtml(groups, shown, function (g) { return g.items.length; }) +
+      (tail && shown.length === groups.length ? tail : '');
+  }
+  // Bez Premiuma popisi pokazuju samo zadnjih FREE_DAYS dana; stariji zapisi ostaju u bazi i u CSV-u.
+  function inView(child) { var from = viewFrom(child); return function (x) { return !from || x.date >= from; }; }
+  function olderHtml(child, list) {
+    var from = viewFrom(child), n = from ? list.filter(function (x) { return x.date < from; }).length : 0;
+    if (!n) return '';
+    return '<div class="list-more list-older">' + premiumHint(tx('Bez Premiuma popis prikazuje zadnjih {days} dana. Stariji zapisi ({n}) su sačuvani i svi su u CSV izvozu.', { days: FREE_DAYS, n: n })) + '</div>';
   }
   function emptyHtml(title, text) {
     return '<div class="empty">' + ICON.search + '<strong>' + esc(title) + '</strong><span>' + esc(text) + '</span></div>';
@@ -1137,7 +1253,9 @@
         (data.children.length ? '<button type="button" class="btn btn-pill" data-action="add-child-cancel">' + tx('Odustani') + '</button>' : '') +
         '</div>';
     } else {
-      html += '<button type="button" class="dashed" data-action="add-child-start" data-fk="add-child">' + ICON.plus + tx('Dodaj dijete') + '</button>';
+      html += '<button type="button" class="dashed" data-action="add-child-start" data-fk="add-child"' + (ui.childLimit ? ' aria-expanded="true"' : '') + '>' +
+        (canAddChild() ? ICON.plus : ICON.star) + tx('Dodaj dijete') + '</button>';
+      if (ui.childLimit && !canAddChild()) html += premiumHint(tx('Besplatna verzija uključuje jedno dijete. Za više djece potreban je Premium.'));
     }
     $('#childBar').innerHTML = (data.children.length ? '<span class="muted" style="font-size:13px;margin-right:4px">' + tx('Dijete:') + '</span>' : '') + html;
 
@@ -1162,7 +1280,11 @@
         '<button type="button" class="btn btn-primary" data-action="import-legacy">' + tx('Prenesi podatke') + '</button>' +
         '<button type="button" class="btn-link" data-action="skip-legacy">' + tx('Ne, hvala') + '</button></div>'
       : '';
-    $('#demoBanner').innerHTML = inviteBannerHtml() + legacy + (hasDemo
+    var paused = pausedForMe().map(function (s) {
+      return '<div class="demo"><span>' + tx('Dnevnik za dijete {child} je pauziran: dijeljenje je dio Premiuma, koji {who} trenutno nema. Svi zapisi su sačuvani i vratit će se čim {who} obnovi Premium.', {
+        child: '<strong>' + esc(s.childName) + '</strong>', who: esc(personName(s.owner)) }) + '</span></div>';
+    }).join('');
+    $('#demoBanner').innerHTML = inviteBannerHtml() + paused + legacy + (hasDemo
       ? '<div class="demo"><span>' + tx('Prikazani su <strong>primjeri</strong> da vidiš kako dnevnik izgleda. Primjeri se ne spremaju na tvoj račun.') + '</span>' +
         '<button type="button" class="btn-link" data-action="clear-demo">' + tx('Obriši primjere i kreni ispočetka') + '</button></div>'
       : '');
@@ -1171,7 +1293,7 @@
   // ---------- render: list ----------
   function filtered(child) {
     var words = norm(ui.q.trim()).split(/\s+/).filter(Boolean);
-    return childEntries(child).filter(function (e) {
+    return childEntries(child).filter(inView(child)).filter(function (e) {
       if (ui.fType && e.type !== ui.fType) return false;
       if (ui.fAllergen && e.allergens.indexOf(ui.fAllergen) < 0) return false;
       if (ui.fReaction && !e.reaction) return false;
@@ -1219,7 +1341,8 @@
 
   function renderTabs() {
     var child = activeChild();
-    var counts = { meals: childEntries(child).length, doses: ofChild(data.doses, child).length, temps: ofChild(data.temps, child).length };
+    var vis = inView(child);
+    var counts = { meals: childEntries(child).filter(vis).length, doses: ofChild(data.doses, child).filter(vis).length, temps: ofChild(data.temps, child).filter(vis).length };
     counts.all = counts.meals + counts.doses + counts.temps;
     $('#tabs').hidden = !child;
     $('#tabs').innerHTML = TABS.map(function (t) {
@@ -1277,9 +1400,10 @@
   function renderTimeline() {
     var child = activeChild(), host = $('#list');
     if (!child) { host.innerHTML = ''; return; }
-    var items = timelineItems(child), known = knownOf(child), plan = planHtml(child);
+    var every = timelineItems(child), items = every.filter(inView(child)), known = knownOf(child), plan = planHtml(child);
+    var older = olderHtml(child, every.filter(function (x) { return x.kind !== 'react'; }));
     if (!items.length) {
-      host.innerHTML = plan + emptyHtml(tx('Još nema upisa'), tx('Ovdje će se na jednoj vremenskoj crti prikazivati obroci, reakcije, terapije i temperatura. Kreni gumbom „Novi upis”.'));
+      host.innerHTML = plan + (older || emptyHtml(tx('Još nema upisa'), tx('Ovdje će se na jednoj vremenskoj crti prikazivati obroci, reakcije, terapije i temperatura. Kreni gumbom „Novi upis”.')));
       return;
     }
     var KIND_NAME = { meal: tx('Obrok'), react: tx('Reakcija'), dose: tx('Terapija'), temp: tx('Temperatura') };
@@ -1300,7 +1424,7 @@
       }).join('');
       return '<section class="day"><div class="day-head"><h2>' + esc(l.rel) + '</h2><span class="muted" style="font-size:14px">' + esc(l.full) + '</span>' +
         '<span class="n">' + n + ' ' + plural(n, 'upis', 'upisa', 'upisa') + '</span></div><div class="tl">' + rows + '</div></section>';
-    }).join('<div style="height:10px"></div>') + moreHtml(groups, shown, realCount);
+    }).join('<div style="height:10px"></div>') + moreHtml(groups, shown, realCount) + (shown.length === groups.length ? older : '');
   }
 
   // ---------- svakodnevne terapije: plan, potvrde i pomaci ----------
@@ -1546,7 +1670,8 @@
   function renderDoses() {
     var child = activeChild(), host = $('#list'), planEl = $('#planHost');
     if (!child) { host.innerHTML = ''; planEl.innerHTML = ''; renderDoseSearch(null, [], 0); return; }
-    var all = ofChild(data.doses, child).sort(byNewest);
+    var every = ofChild(data.doses, child), all = every.filter(inView(child)).sort(byNewest);
+    var older = ui.dq.trim() || ui.hideAp ? '' : olderHtml(child, every);
     planEl.innerHTML = planHtml(child);
     var matched = all.filter(doseMatches);
     var apCount = matched.filter(isApDose).length;
@@ -1564,12 +1689,13 @@
       host.innerHTML = plan + emptyHtml(tx('Nema terapija bez antipiretika'), tx('Sve upisane terapije su antipiretici. Isključi filtar „Bez antipiretika” da ih vidiš.'));
       return;
     }
+    if (!list.length && older) { host.innerHTML = plan + older; return; }
     if (!list.length) {
       host.innerHTML = plan + emptyHtml(tx('Još nema zabilježenih terapija'),
         childMeds(child).length ? tx('Upiši prvu terapiju gumbom „Nova terapija”, ili lijeku u kartici „Lijekovi” dodaj vremena za svakodnevnu terapiju.') : tx('Dodaj lijekove koje {name} koristi u kartici „Lijekovi”, ili odmah upiši terapiju gumbom „Nova terapija”.', { name: child.name }));
       return;
     }
-    host.innerHTML = plan + daysHtml(list, doseHtml, ['terapija', 'terapije', 'terapija']);
+    host.innerHTML = plan + daysHtml(list, doseHtml, ['terapija', 'terapije', 'terapija'], older);
   }
 
   function tempHtml(t) {
@@ -1587,23 +1713,25 @@
   function renderTemps() {
     var child = activeChild(), host = $('#list');
     if (!child) { host.innerHTML = ''; return; }
-    var list = ofChild(data.temps, child).sort(byNewest);
+    var every = ofChild(data.temps, child), list = every.filter(inView(child)).sort(byNewest), older = olderHtml(child, every);
     if (!list.length) {
-      host.innerHTML = emptyHtml(tx('Još nema izmjerenih temperatura'), tx('Upiši prvo mjerenje gumbom „Novo mjerenje”.'));
+      host.innerHTML = older || emptyHtml(tx('Još nema izmjerenih temperatura'), tx('Upiši prvo mjerenje gumbom „Novo mjerenje”.'));
       return;
     }
-    host.innerHTML = daysHtml(list, tempHtml, ['mjerenje', 'mjerenja', 'mjerenja']);
+    host.innerHTML = daysHtml(list, tempHtml, ['mjerenje', 'mjerenja', 'mjerenja'], older);
   }
 
   function renderMeals() {
     var child = activeChild();
-    var all = childEntries(child);
+    var every = childEntries(child), all = every.filter(inView(child));
     var list = filtered(child);
     var known = knownOf(child);
     var hasFilters = !!(ui.q.trim() || ui.fType || ui.fAllergen || ui.fRange || ui.fReaction);
+    var older = hasFilters ? '' : olderHtml(child, every);
 
     $('#countText').textContent = !child ? '' : hasFilters
       ? tx('Pronađeno {n} od {total}', { n: list.length, total: all.length + ' ' + plural(all.length, 'obroka', 'obroka', 'obroka') })
+      : viewFrom(child) ? tx('{total} u zadnjih {days} dana', { total: all.length + ' ' + plural(all.length, 'obrok', 'obroka', 'obroka'), days: FREE_DAYS })
       : tx('Ukupno {total}', { total: all.length + ' ' + plural(all.length, 'obrok', 'obroka', 'obroka') });
     $('#clearBtn').hidden = !hasFilters;
     $('#fReaction').setAttribute('aria-pressed', String(ui.fReaction));
@@ -1613,13 +1741,14 @@
       host.innerHTML = '<div class="empty">' + ICON.search + '<strong>' + tx('Dobro došli u Tanjurić') + '</strong><span>' + tx('Za početak dodaj dijete (gumb „Dodaj dijete” na vrhu), a zatim unosi obroke.') + '</span></div>';
       return;
     }
+    if (!list.length && older) { host.innerHTML = older; return; }
     if (!list.length) {
       host.innerHTML = '<div class="empty">' + ICON.search +
         '<strong>' + tx(all.length ? 'Nema obroka koji odgovaraju pretrazi' : 'Još nema unesenih obroka') + '</strong>' +
         '<span>' + tx(all.length ? 'Pokušaj s drugim pojmom ili očisti filtre.' : 'Dodaj prvi obrok gumbom „Novi obrok”.') + '</span></div>';
       return;
     }
-    host.innerHTML = daysHtml(list, function (e) { return entryHtml(e, known); }, ['obrok', 'obroka', 'obroka']);
+    host.innerHTML = daysHtml(list, function (e) { return entryHtml(e, known); }, ['obrok', 'obroka', 'obroka'], older);
   }
 
   // ---------- render: aside ----------
@@ -1761,7 +1890,7 @@
       { id: 'remindCard', icon: ICON.bell, label: tx('Podsjetnici') },
       { id: 'allergyCard', icon: ICON.shield, label: tx('Alergije') },
       { id: 'shareCard', icon: ICON.people, label: tx('Dijeljenje') },
-      { id: 'subCard', icon: ICON.card, label: tx('Pretplata') },
+      { id: 'subCard', icon: ICON.star, label: tx('Pretplata') },
       { id: 'dataCard', icon: ICON.data, label: tx('Podaci') }
     ].filter(function (it) { var el = document.getElementById(it.id); return el && !el.hidden; });
     // Kartica je nestala ili je dijete promijenjeno (npr. obrisano iz panela) - panel se zatvara.
@@ -1860,7 +1989,8 @@
       return;
     }
 
-    var mine = childEntries(child);
+    var limited = !!viewFrom(child);
+    var mine = childEntries(child).filter(inView(child));
     var reacts = mine.filter(function (e) { return e.reaction; }).sort(byNewest);
     var react7 = reacts.filter(function (e) { return daysAgo(e.date) < 7; }).length;
     var counts = {};
@@ -1870,18 +2000,22 @@
     var last = reacts[0];
 
     stats.innerHTML = '<h2>' + esc(tx('Pregled - {name}', { name: child.name })) + '</h2>' +
-      '<div class="stats"><div class="stat"><b>' + mine.length + '</b><span>' + plural(mine.length, 'uneseni obrok', 'unesena obroka', 'unesenih obroka') + '</span></div>' +
+      '<div class="stats"><div class="stat"><b>' + mine.length + '</b><span>' + plural(mine.length, 'uneseni obrok', 'unesena obroka', 'unesenih obroka') +
+        (limited ? ' ' + tx('u zadnjih {days} dana', { days: FREE_DAYS }) : '') + '</span></div>' +
       '<div class="stat react"><b>' + react7 + '</b><span>' + plural(react7, 'reakcija', 'reakcije', 'reakcija') + ' ' + tx('u zadnjih 7 dana') + '</span></div></div>' +
       (last ? '<div style="font-size:14px;display:flex;flex-direction:column;gap:2px"><span class="muted">' + tx('Zadnja reakcija') + '</span><strong>' +
         esc(whenText(last.date, last.time) + ' - ' + last.food) + '</strong></div>' : '') +
-      '<div style="display:flex;flex-direction:column;gap:8px"><span class="muted" style="font-size:14px">' + tx('Alergeni u obrocima s reakcijom') + '</span>' +
+      '<div style="display:flex;flex-direction:column;gap:8px"><span class="muted" style="font-size:14px">' + tx('Alergeni u obrocima s reakcijom') +
+        (limited ? ' ' + tx('(zadnjih {days} dana)', { days: FREE_DAYS }) : '') + '</span>' +
       (keys.length ? keys.map(function (a) {
         return '<div class="bar-row"><div class="lbl"><strong>' + esc(tx0(a)) + '</strong><span class="muted">' +
           esc(tx('{n}× u {total}', { n: counts[a], total: reacts.length + ' ' + plural(reacts.length, 'reakciji', 'reakcije', 'reakcija') })) +
           '</span></div><div class="bar" aria-hidden="true"><i style="width:' +
           Math.round(counts[a] / maxC * 100) + '%"></i></div></div>';
       }).join('') : '<span class="muted" style="font-size:14px;font-style:italic">' + tx('Još nema zabilježenih reakcija.') + '</span>') +
-      '</div><p class="foot-note">' + tx('Pregled pomaže uočiti obrasce i pripremiti se za pregled kod liječnika. Ne zamjenjuje liječničku procjenu.') + '</p>';
+      '</div>' + (limited && childEntries(child).some(function (e) { return e.date < viewFrom(child); })
+        ? premiumHint(tx('Uz Premium Pregled obuhvaća cijelu povijest.')) : '') +
+      '<p class="foot-note">' + tx('Pregled pomaže uočiti obrasce i pripremiti se za pregled kod liječnika. Ne zamjenjuje liječničku procjenu.') + '</p>';
     renderAllergyCard(child);
   }
 
@@ -1974,14 +2108,20 @@
       return;
     }
     var members = sh ? sh.members : [];
+    var premOk = hasPremium();
     if (members.length) {
       html += '<ul class="share-list" aria-label="' + tx('Pristup imaju') + '">' + personLi(you, tx('vlasnik')) +
         members.map(function (m) { return personLi(m, '', m.id); }).join('') + '</ul>';
+      if (!premOk) html += '<p class="share-hint">' + esc(tx('Pristup ostalih je pauziran dok ne obnoviš Premium. Članstva i svi zapisi ostaju sačuvani.')) + '</p>';
+    } else if (!premOk) {
+      html += '<p class="share-lead">' + esc(tx('Uz Premium možeš pozvati drugog roditelja da sa svog Google računa vodi dnevnik za dijete {name}.', { name: child.name })) + '</p>';
     } else {
       html += '<p class="share-lead">' + esc(tx('Pozovi drugog roditelja da sa svog Google računa vodi dnevnik za dijete {name}. Oboje ćete vidjeti i upisivati iste obroke, terapije i temperature.', { name: child.name })) + '</p>';
     }
     var inv = invites[child.id];
-    if (inv) {
+    if (!premOk) {
+      html += premiumHint(tx('Dijeljenje dnevnika dio je Premiuma.'));
+    } else if (inv) {
       html += '<div class="share-invite"><label for="shareLink">' + tx('Poveznica za poziv') + '</label>' +
         '<input id="shareLink" class="input" type="text" readonly value="' + esc(inviteLink(inv.token)) + '">' +
         '<div class="aside-actions"><button type="button" class="btn btn-primary" data-action="share-copy" data-fk="share-copy">' + ICON.link + tx('Kopiraj') + '</button>' +
@@ -2030,7 +2170,10 @@
         sb.rpc('create_child_invite', { p_child_id: child.id }).then(check).then(function (res) {
           invites[child.id] = res.data;
           done('', 'share-copy');
-        }).catch(fail(tx('Pozivnicu nije moguće napraviti. Provjeri internetsku vezu i pokušaj ponovno.')));
+        }).catch(function (err) {
+          if (isPremErr(err)) { ui.shareBusy = false; renderAside(); loadPremium(); return; }
+          fail(tx('Pozivnicu nije moguće napraviti. Provjeri internetsku vezu i pokušaj ponovno.'))(err);
+        });
         break;
       case 'share-copy': {
         var inp = $('#shareLink'); if (!inp) return;
@@ -2116,6 +2259,13 @@
   function photoRowHtml() {
     var f = ui.form;
     if (f.photoBusy) return '<span class="photo-busy" role="status">' + tx('Spremam fotografiju…') + '</span>';
+    // Novi upload traži Premium vlasnika djeteta (pravilo u bazi); postojeća fotografija ostaje i može se ukloniti.
+    if (!childPremium(activeChild())) {
+      return (f.photo ? '<button type="button" class="photo-btn" data-action="photo-open" data-path="' + esc(f.photo) + '" data-caption="' + esc(f.food || tx('Odabrana fotografija')) + '" aria-label="' + tx('Prikaži fotografiju u punoj veličini') + '">' +
+          photoImg(thumbPath(f.photo), tx('Odabrana fotografija')) + '</button>' +
+          '<button type="button" class="btn" data-action="f-photo-remove">' + tx('Ukloni') + '</button>' : '') +
+        premiumHint(tx('Fotografije obroka dio su Premiuma.'));
+    }
     return (f.photo ? '<button type="button" class="photo-btn" data-action="photo-open" data-path="' + esc(f.photo) + '" data-caption="' + esc(f.food || tx('Odabrana fotografija')) + '" aria-label="' + tx('Prikaži fotografiju u punoj veličini') + '">' +
         photoImg(thumbPath(f.photo), tx('Odabrana fotografija')) + '</button>' : '') +
       // Na mobitelu: „Fotografiraj” izravno otvara stražnju kameru, „Iz galerije” postojeće slike.
@@ -2912,6 +3062,8 @@
         (x.incDoses ? check('noAp', tx('Terapije bez antipiretika'), x.noAp) : '');
     }
     var count = res ? res.count : 0;
+    var locked = !bad && exportLocked(child, x);
+    var lockNote = locked ? premiumHint(tx('Bez Premiuma PDF, ispis i poveznica za liječnika pokrivaju zadnjih {days} dana. CSV uvijek daje sve.', { days: FREE_DAYS })) : '';
     var linkPart = '';
     if (x.kind === 'link') {
       linkPart = '<div class="field"><label for="xDays">' + tx('Poveznica vrijedi') + '</label><select id="xDays" class="input" data-xfield="days">' +
@@ -2932,13 +3084,13 @@
       extra +
       (bad ? '<div class="alert-err" role="alert">' + tx('Odaberi razdoblje: datum „Od” mora biti prije datuma „Do”.') + '</div>'
         : '<p class="export-count" role="status">' + (count ? esc(res.summary) : tx('Za odabrane filtre nema zapisa.')) + '</p>') +
-      linkPart +
+      linkPart + lockNote +
       '<div class="aside-actions"><button type="button" class="btn" data-action="export-cancel">' + tx('Odustani') + '</button>' +
-      '<button type="button" class="btn' + (x.kind === 'csv' ? ' btn-primary' : '') + '" data-action="export-run" data-val="csv"' + (count ? '' : ' disabled') + '>' + EX_ICON.csv + tx('Preuzmi CSV') + '</button>' +
-      '<button type="button" class="btn' + (x.kind === 'pdf' ? ' btn-primary' : '') + '" data-action="export-run" data-val="pdf" data-fk="exp-run-pdf"' + (count && !ui.pdfBusy ? '' : ' disabled') + '>' +
+      '<button type="button" class="btn' + (x.kind === 'csv' || locked ? ' btn-primary' : '') + '" data-action="export-run" data-val="csv"' + (count ? '' : ' disabled') + '>' + EX_ICON.csv + tx('Preuzmi CSV') + '</button>' +
+      '<button type="button" class="btn' + (x.kind === 'pdf' && !locked ? ' btn-primary' : '') + '" data-action="export-run" data-val="pdf" data-fk="exp-run-pdf"' + (count && !ui.pdfBusy && !locked ? '' : ' disabled') + '>' +
         EX_ICON.pdf + tx(ui.pdfBusy ? 'Izrađujem PDF…' : 'Preuzmi PDF') + '</button>' +
-      '<button type="button" class="btn' + (x.kind === 'print' ? ' btn-primary' : '') + '" data-action="export-run" data-val="print"' + (count ? '' : ' disabled') + '>' + EX_ICON.print + tx('Ispiši') + '</button>' +
-      (x.kind === 'link' ? '<button type="button" class="btn btn-primary" data-action="export-run" data-val="link" data-fk="exp-run-link"' + (count && !ui.docBusy ? '' : ' disabled') + '>' +
+      '<button type="button" class="btn' + (x.kind === 'print' && !locked ? ' btn-primary' : '') + '" data-action="export-run" data-val="print"' + (count && !locked ? '' : ' disabled') + '>' + EX_ICON.print + tx('Ispiši') + '</button>' +
+      (x.kind === 'link' ? '<button type="button" class="btn' + (locked ? '' : ' btn-primary') + '" data-action="export-run" data-val="link" data-fk="exp-run-link"' + (count && !ui.docBusy && !locked ? '' : ' disabled') + '>' +
         ICON.link + tx(ui.docBusy ? 'Izrađujem…' : 'Napravi poveznicu') + '</button>' : '') +
       '</div></div>';
   }
@@ -2948,6 +3100,8 @@
   // liječnik je otvara na izvjestaj.html#<token> bez prijave (supabase/migrations/20261205120000_doctor_links.sql).
   var DOC_MAX = 450000;   // znakova JSON-a; baza prima najviše 500 000 bajtova
   function canDoctorLink(child) { return !!(child && !child.demo && sb && auth.user); }
+  // Bez Premiuma PDF, ispis i poveznica smiju pokrivati samo zadnjih FREE_DAYS dana (CSV uvijek sve).
+  function exportLocked(child, x) { return !childPremium(child) && x.from < freeFrom(); }
 
   function doctorSnapshot(child, x, res) {
     var known = knownOf(child);
@@ -2962,7 +3116,7 @@
 
   function createDoctorLink() {
     var child = activeChild(), x = ui.exp;
-    if (!canDoctorLink(child) || !x || ui.docBusy || !x.from || !x.to || x.from > x.to) return;
+    if (!canDoctorLink(child) || !x || ui.docBusy || !x.from || !x.to || x.from > x.to || exportLocked(child, x)) return;
     var res = exportData(child, x);
     if (!res.count) return;
     function fail(msg) { ui.docBusy = false; ui.docErr = msg; renderAside(); var b = $('[data-fk="exp-run-link"]'); if (b) b.focus(); }
@@ -2985,8 +3139,10 @@
       flash(tx('Poveznica za liječnika je spremna. Kopiraj je i pošalji liječniku.'));
     }).catch(function (err) {
       console.error(err);
+      if (isPremErr(err)) loadPremium();
       fail(err && err.code === '54000'
         ? tx('Za ovo dijete već postoji 20 važećih poveznica. Poništi neku od njih.')
+        : isPremErr(err) ? tx('Bez Premiuma poveznica za liječnika može pokrivati samo zadnjih {days} dana. Odaberi kraće razdoblje.', { days: FREE_DAYS })
         : tx('Poveznicu nije moguće napraviti. Provjeri internetsku vezu i pokušaj ponovno.'));
     });
   }
@@ -3055,6 +3211,7 @@
     var child = activeChild(), x = ui.exp; if (!child || !x || !x.from || !x.to || x.from > x.to) return;
     var res = exportData(child, x);
     if (!res.count) return;
+    if (kind !== 'csv' && exportLocked(child, x)) return;
     if (kind === 'csv') downloadCsv(child, x, res);
     else if (kind === 'pdf') downloadPdf(child, x, res);
     else printReport(child, x, res);
@@ -3190,6 +3347,7 @@
     var input = $('#newChild');
     var name = input ? input.value.trim() : '';
     if (!name) { if (input) input.focus(); return; }
+    if (!canAddChild()) { ui.addingChild = false; ui.childLimit = true; renderChildren(); return; }
     var c = { id: uid(), name: name, allergies: [], owner: myId() };
     data.children.push(c);
     data.activeChild = c.id;
@@ -3343,7 +3501,9 @@
         ui.medForm = null; ui.medEditingId = null; ui.confirmMedDeleteId = null;
         closeForm(); persist(); renderAll(); break;
       case 'add-child-start':
+        if (!canAddChild()) { ui.childLimit = !ui.childLimit; renderChildren(); break; }
         ui.addingChild = true; renderChildren(); $('#newChild').focus(); break;
+      case 'prem-open': openPremium(); break;
       case 'add-child-cancel':
         ui.addingChild = false; renderChildren(); break;
       case 'add-child-confirm': addChild(); break;
@@ -3468,7 +3628,7 @@
       case 'set-lang': I18N.setLang(v); break;
       case 'sign-in': signIn(); break;
       case 'sign-out': signOut(); break;
-      case 'sub-checkout': startCheckout(); break;
+      case 'sub-checkout': startCheckout(v || 'year'); break;
       case 'sub-portal': openPortal('overview'); break;
       case 'sub-cancel': openPortal('cancel'); break;
       case 'export-open':
@@ -3707,19 +3867,24 @@
     ui.form = null; ui.editingId = null; ui.formKind = null; ui.legacy = null; ui.addingChild = false;
     ui.invite = null; ui.shareConfirm = null; ui.shareErr = ''; ui.shareBusy = false;
     billing.admin = false; billing.loaded = false; billing.rows = []; billing.busy = false; billing.err = ''; billing.waitUntil = 0;
+    prem = { loaded: false, on: false, source: null, until: null, trialEnd: null }; ui.childLimit = false;
     if (!user) { setSignInDisabled(false); $('#inviteNote').hidden = !pendingInvite(); showScreen('login'); return; }
     var name = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || user.email || '';
     $('#userName').textContent = name;
     $('#userAvatar').textContent = (name.trim().charAt(0) || '?').toUpperCase();
     $('#userName').title = user.email || '';
     $('#adminLink').hidden = true;
+    // Zadnje poznato stanje Premiuma (i bez mreže), pa svježe s poslužitelja.
+    var cachedPrem = readJson(premKey());
+    if (cachedPrem) setPrem(cachedPrem);
     loadUserData();
+    loadPremium();
+    loadBilling();
     // Poveznica na administraciju samo za administratore (public.admins).
     sb.rpc('is_admin').then(function (res) {
       if (auth.user !== user) return;
       $('#adminLink').hidden = res.data !== true;
       billing.admin = res.data === true;
-      if (billing.admin) loadBilling();
     });
   }
 
@@ -3745,6 +3910,7 @@
     refreshFromServer(false);
     loadShares();
     loadBilling();   // povratak iz Paddleovog portala (npr. nakon otkazivanja)
+    loadPremium();   // istek probnog roka, ručna dodjela iz administracije
   }
   document.addEventListener('visibilitychange', function () {
     if (!document.hidden && Date.now() - lastRefresh > 15000) refreshNow();
