@@ -298,6 +298,11 @@ details.tbl .scroll{max-height:260px;overflow:auto}
   <form method="dialog" id="premForm">
     <h2 id="premTitle">Premium</h2>
     <p class="muted" id="premNow"></p>
+    <fieldset id="premTrial" hidden>
+      <legend>Probni rok</legend>
+      <p id="premTrialText"></p>
+      <div><button type="button" class="btn" data-action="prem-end-trial" id="premEndTrial">Završi probni rok odmah</button></div>
+    </fieldset>
     <fieldset>
       <legend>Ručni Premium</legend>
       <label class="radio"><input type="radio" name="premMode" value="forever" checked> Bez roka</label>
@@ -313,7 +318,7 @@ details.tbl .scroll{max-height:260px;overflow:auto}
       <button type="button" class="btn" data-action="prem-revoke" id="premRevoke">Ukloni ručni Premium</button>
       <button type="button" class="btn" data-action="prem-close">Odustani</button>
     </div>
-    <p class="muted dlg-note">Ručni Premium vrijedi uz Paddle pretplatu i probni rok; kad istekne, korisnik se vraća na ono što ima.</p>
+    <p class="muted dlg-note">Ručni Premium dodaje se uz Paddle pretplatu i probni rok, ne zamjenjuje ih. Korisnik ima Premium dok vrijedi bilo što od toga. Kad ručni istekne ili ga ukloniš, Premium mu ostaje samo ako još ima pretplatu ili probni rok.</p>
   </form>
 </dialog>
 

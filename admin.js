@@ -592,18 +592,26 @@
     premFor = u;
     var b = premBadge(u), g = u.admin_grant;
     $('#premTitle').textContent = 'Premium: ' + (u.name || u.email || '(bez imena)');
-    $('#premNow').textContent = 'Sada: ' + (b.text || 'besplatna verzija') + '.' + (g ? ' Ručna dodjela ' + (g.until ? 'do ' + fmtDate.format(new Date(g.until)) : 'bez roka') + '.' : '');
+    // hrvatski datum već završava točkom („21. 12. 2026.“), pa je ne dodajemo još jednom
+    var dot = function (s) { return /\.$/.test(s) ? s : s + '.'; };
+    $('#premNow').textContent = dot('Sada: ' + (b.text || 'besplatna verzija')) + (g ? ' ' + dot('Ručna dodjela ' + (g.until ? 'do ' + fmtDate.format(new Date(g.until)) : 'bez roka')) : '');
     var until = g && g.until ? new Date(g.until) : null;
     document.querySelector('input[name="premMode"][value="' + (until ? 'until' : 'forever') + '"]').checked = true;
     $('#premUntil').min = isoDay(new Date(Date.now() + DAY));
     $('#premUntil').value = until ? isoDay(until) : isoDay(new Date(Date.now() + 365 * DAY));
     $('#premNote').value = g && g.note || '';
     $('#premRevoke').hidden = !g;
+    var trialEnd = u.trial_end ? new Date(u.trial_end) : null, trialOn = !!(trialEnd && trialEnd > new Date());
+    $('#premTrial').hidden = !trialOn;
+    if (trialOn) {
+      $('#premTrialText').textContent = dot('Traje do ' + fmtDate.format(trialEnd)) + ' Ako ga završiš, korisnik odmah prelazi u besplatnu verziju, ' +
+        'osim ako ima Paddle pretplatu ili ručni Premium. Probni rok se ne može vratiti, Premium mu tada možeš dati samo ručno.';
+    }
     premBusy(false); premError('');
     $('#premDlg').showModal();
   }
   function isoDay(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d); }
-  function premBusy(on) { ['#premSave', '#premRevoke'].forEach(function (s) { $(s).disabled = on; }); }
+  function premBusy(on) { ['#premSave', '#premRevoke', '#premEndTrial'].forEach(function (s) { $(s).disabled = on; }); }
   function premError(msg) { var e = $('#premErr'); e.hidden = !msg; e.textContent = msg || ''; }
   function premRun(call) {
     if (!premFor) return;
@@ -688,6 +696,10 @@
       case 'prem': premDialog(b.getAttribute('data-id')); break;
       case 'prem-save': premSave(); break;
       case 'prem-revoke': premRun(function (u) { return sb.rpc('admin_revoke_premium', { p_user: u.id }); }); break;
+      case 'prem-end-trial':
+        if (!premFor || !window.confirm('Završiti probni rok za ' + (premFor.name || premFor.email || 'korisnika') + '? Ovo se ne može poništiti.')) break;
+        premRun(function (u) { return sb.rpc('admin_end_trial', { p_user: u.id }); });
+        break;
       case 'prem-close': $('#premDlg').close(); break;
       case 'usort': {
         var k = b.getAttribute('data-key');
