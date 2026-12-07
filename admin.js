@@ -465,6 +465,7 @@
   var COLS = [
     { key: 'name', label: 'Korisnik' },
     { key: 'state', label: 'Stanje' },
+    { key: 'premium', label: 'Premium', title: 'Paddle pretplata, ručni Premium iz administracije ili probni rok' },
     { key: 'created_at', label: 'Registriran' },
     { key: 'last_sign_in_at', label: 'Zadnja prijava' },
     { key: 'last_activity', label: 'Zadnja aktivnost' },
@@ -483,8 +484,20 @@
     { id: 'idle', label: 'Neaktivni 30+ d', test: function (u) { return activityAge(u) >= 30 * DAY; } },
     { id: 'nochild', label: 'Bez djeteta', test: function (u) { return !u.children; } },
     { id: 'new', label: 'Novi (7 d)', test: function (u) { return Date.now() - ts(u.created_at) < 7 * DAY; } },
+    { id: 'premium', label: 'Premium', test: function (u) { return !!(u.premium && u.premium.on); } },
+    { id: 'paid', label: 'Paddle', test: function (u) { return premOf(u).source === 'paddle'; } },
+    { id: 'trial', label: 'Probni rok', test: function (u) { return premOf(u).source === 'trial'; } },
     { id: 'admin', label: 'Administratori', test: function (u) { return u.is_admin; } }
   ];
+  function premOf(u) { var p = u.premium || {}; return p.on ? p : { on: false, source: null, until: null }; }
+  // Oznaka i redoslijed za stupac Premium.
+  function premBadge(u) {
+    var p = premOf(u), until = p.until ? fmtDate.format(new Date(p.until)) : '';
+    if (p.source === 'paddle') return { rank: 4, cls: 'paddle', label: 'Paddle', text: until ? 'Paddle (otkazano, do ' + until + ')' : 'Paddle' };
+    if (p.source === 'admin') return { rank: 3, cls: 'manual', label: until ? 'Admin do ' + until : 'Admin bez roka', text: until ? 'Admin do ' + until : 'Admin bez roka' };
+    if (p.source === 'trial') return { rank: 2, cls: 'trial', label: 'Probno do ' + until, text: 'Probni rok do ' + until };
+    return { rank: 0, cls: 'free', label: 'Besplatno', text: '' };
+  }
   function activityAge(u) { return u.last_activity ? Date.now() - ts(u.last_activity) : Infinity; }
   function stateOf(u) {
     var a = activityAge(u);
@@ -496,6 +509,7 @@
   function sortVal(u, key) {
     if (key === 'name') return (u.name || u.email || '').toLocaleLowerCase('hr');
     if (key === 'state') return stateOf(u).rank * 1e13 + ts(u.last_activity);
+    if (key === 'premium') { var p = premOf(u); return premBadge(u).rank * 1e13 + (p.on && !p.until ? 9e12 : ts(p.until)); }
     if (/_at$|activity$/.test(key)) return ts(u[key]);
     return Number(u[key] || 0);
   }
@@ -549,6 +563,7 @@
           '<div class="u-name">' + esc(u.name || '(bez imena)') + (u.is_admin ? ' <span class="badge admin">admin</span>' : '') + (isNew ? ' <span class="badge new">novo</span>' : '') + '</div>' +
           '<div class="u-mail">' + esc(u.email || '') + '</div></div></div></td>' +
         '<td><span class="state ' + st.cls + '">' + st.label + '</span></td>' +
+        premCell(u) +
         '<td>' + whenHtml(u.created_at) + '</td>' +
         '<td>' + whenHtml(u.last_sign_in_at) + '</td>' +
         '<td>' + whenHtml(u.last_activity) + '</td>' +
@@ -563,14 +578,69 @@
     $('#uMore').textContent = 'Prikaži još ' + Math.min(rest, PAGE);
   }
 
+  function premCell(u) {
+    var b = premBadge(u), g = u.admin_grant;
+    var note = g && g.note ? ' title="' + esc('Napomena: ' + g.note) + '"' : '';
+    return '<td><div class="prem-cell"><span class="badge ' + b.cls + '"' + note + '>' + esc(b.label) + '</span>' +
+      '<button type="button" class="btn btn-sm" data-action="prem" data-id="' + esc(u.id) + '" aria-label="' + esc('Uredi Premium: ' + (u.name || u.email || 'korisnik')) + '">Uredi</button></div></td>';
+  }
+
+  // ---------- ručni Premium ----------
+  var premFor = null;
+  function premDialog(id) {
+    var u = state.users.filter(function (x) { return x.id === id; })[0]; if (!u) return;
+    premFor = u;
+    var b = premBadge(u), g = u.admin_grant;
+    $('#premTitle').textContent = 'Premium: ' + (u.name || u.email || '(bez imena)');
+    $('#premNow').textContent = 'Sada: ' + (b.text || 'besplatna verzija') + '.' + (g ? ' Ručna dodjela ' + (g.until ? 'do ' + fmtDate.format(new Date(g.until)) : 'bez roka') + '.' : '');
+    var until = g && g.until ? new Date(g.until) : null;
+    document.querySelector('input[name="premMode"][value="' + (until ? 'until' : 'forever') + '"]').checked = true;
+    $('#premUntil').min = isoDay(new Date(Date.now() + DAY));
+    $('#premUntil').value = until ? isoDay(until) : isoDay(new Date(Date.now() + 365 * DAY));
+    $('#premNote').value = g && g.note || '';
+    $('#premRevoke').hidden = !g;
+    premBusy(false); premError('');
+    $('#premDlg').showModal();
+  }
+  function isoDay(d) { return new Intl.DateTimeFormat('en-CA', { timeZone: TZ }).format(d); }
+  function premBusy(on) { ['#premSave', '#premRevoke'].forEach(function (s) { $(s).disabled = on; }); }
+  function premError(msg) { var e = $('#premErr'); e.hidden = !msg; e.textContent = msg || ''; }
+  function premRun(call) {
+    if (!premFor) return;
+    var u = premFor;
+    premBusy(true); premError('');
+    call(u).then(function (res) {
+      if (res.error) throw res.error;
+      u.premium = res.data;
+      $('#premDlg').close();
+      load();   // svježa tablica (i admin_grant) s poslužitelja
+    }).catch(function (err) {
+      console.error(err);
+      premBusy(false);
+      premError(err && err.message ? 'Nije spremljeno: ' + err.message : 'Nije spremljeno. Pokušaj ponovno.');
+    });
+  }
+  function premSave() {
+    var mode = document.querySelector('input[name="premMode"]:checked').value, until = null;
+    if (mode === 'until') {
+      var d = $('#premUntil').value;
+      if (!d) { premError('Odaberi datum isteka.'); $('#premUntil').focus(); return; }
+      until = new Date(d + 'T23:59:59').toISOString();   // do kraja odabranog dana
+      if (new Date(until) <= new Date()) { premError('Datum isteka mora biti u budućnosti.'); $('#premUntil').focus(); return; }
+    }
+    var note = $('#premNote').value.trim();
+    premRun(function (u) { return sb.rpc('admin_set_premium', { p_user: u.id, p_until: until, p_note: note }); });
+  }
+
   function exportCsv() {
     var head = ['E-mail', 'Ime', 'Prijava', 'Registriran', 'Zadnja prijava', 'Zadnja aktivnost', 'Aktivni dani (30 d)',
-      'Djeca', 'Obroci', 'Reakcije', 'Lijekovi', 'Doze', 'Temperature', 'Fotografije', 'Pohrana (B)', 'Admin'];
+      'Djeca', 'Obroci', 'Reakcije', 'Lijekovi', 'Doze', 'Temperature', 'Fotografije', 'Pohrana (B)', 'Admin', 'Premium', 'Premium do'];
     function cell(v) { v = v == null ? '' : String(v); return /[";\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
     function d(iso) { return iso ? fmtDateTime.format(new Date(iso)) : ''; }
     var lines = [head.join(';')].concat(visibleUsers().map(function (u) {
       return [u.email, u.name, u.provider, d(u.created_at), d(u.last_sign_in_at), d(u.last_activity), u.active_days_30,
-        u.children, u.meals, u.reactions, u.meds, u.doses, u.temps, u.photos, u.photo_bytes, u.is_admin ? 'da' : ''].map(cell).join(';');
+        u.children, u.meals, u.reactions, u.meds, u.doses, u.temps, u.photos, u.photo_bytes, u.is_admin ? 'da' : '',
+        { paddle: 'Paddle', admin: 'admin', trial: 'probni rok' }[premOf(u).source] || '', d(premOf(u).until)].map(cell).join(';');
     }));
     var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
@@ -615,6 +685,10 @@
       case 'csv': exportCsv(); break;
       case 'ufilter': state.filter = b.getAttribute('data-id'); state.limit = PAGE; renderUsers(); break;
       case 'umore': state.limit += PAGE; renderUsers(); break;
+      case 'prem': premDialog(b.getAttribute('data-id')); break;
+      case 'prem-save': premSave(); break;
+      case 'prem-revoke': premRun(function (u) { return sb.rpc('admin_revoke_premium', { p_user: u.id }); }); break;
+      case 'prem-close': $('#premDlg').close(); break;
       case 'usort': {
         var k = b.getAttribute('data-key');
         if (state.sort.key === k) state.sort.dir = -state.sort.dir;
@@ -628,6 +702,7 @@
   });
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'uq') { state.q = ev.target.value; state.limit = PAGE; renderUsers(); }
+    if (ev.target.id === 'premUntil') document.querySelector('input[name="premMode"][value="until"]').checked = true;
   });
   $('#period').addEventListener('change', function () {
     try { localStorage.setItem(PERIOD_KEY, $('#period').value); } catch (e) { /* ignore */ }

@@ -274,6 +274,18 @@ body.lb-open{overflow:hidden}
 #shareCard h2,#remindCard h2,#subCard h2{display:flex;align-items:center;gap:8px}
 .sub-status{display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .sub-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+/* Premium: napomena uz zaključanu mogućnost i kartica pretplate */
+.prem-hint{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:12px 14px;border-radius:12px;background:var(--tint);border:1px solid #B9DAD7;color:var(--accent-text);font-size:14px;text-align:left}
+.prem-hint > span{flex:1 1 220px}
+.btn-prem{border-color:var(--accent);color:var(--accent-text);flex:0 0 auto}
+.child-bar .prem-hint{flex:1 1 100%;margin-top:4px}
+.photo-row .prem-hint,.list-older .prem-hint{flex:1 1 100%}
+.sub-perks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--text2)}
+.sub-perks li{display:flex;align-items:flex-start;gap:8px}
+.sub-perks svg{flex:0 0 auto;margin-top:2px;color:var(--accent)}
+.sub-plans{display:flex;flex-direction:column;gap:8px}
+.sub-plans .btn{justify-content:flex-start;min-height:48px}
+.sub-save{margin-left:auto;padding:2px 8px;border-radius:999px;background:rgba(255,255,255,.2);font-size:12px;font-weight:700}
 #remindCard .btn-link{align-self:flex-start}
 #remindCard .btn{align-self:flex-start}
 .share-lead{font-size:14px;color:var(--text2)}
@@ -510,6 +522,12 @@ body.lb-open{overflow:hidden}
 .lp-trust-item .ic{width:44px;height:44px;border-radius:14px;background:var(--tint);display:flex;align-items:center;justify-content:center;margin-bottom:4px}
 .lp-trust-item b{font-size:16px}
 .lp-trust-item span{font-size:14px;color:var(--muted);line-height:1.5}
+.lp-plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;max-width:880px;margin:0 auto}
+.lp-plan{background:#fff;border:1px solid var(--line);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:6px}
+.lp-plan > b{font-size:18px}
+.lp-plan-prem{border:2px solid var(--accent);background:linear-gradient(180deg,var(--tint),#fff 60%)}
+.lp-price{font-size:15px;font-weight:600;color:var(--accent-text)}
+.lp-plan .lp-list{margin-top:12px}
 .lp-final{position:relative;overflow:hidden;border-radius:32px;background:linear-gradient(140deg,#0F766E,#115E59 60%,#134E4A);color:#D5EFEB;padding:56px 24px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:14px}
 .lp-final h2{color:#fff;max-width:620px}
 .lp-final p{max-width:520px;font-size:17px;line-height:1.55}
@@ -574,6 +592,7 @@ body.lb-open{overflow:hidden}
   .lp-section{padding:56px 0}
   .lp-head{margin-bottom:32px}
   .lp-trust-row{grid-template-columns:minmax(0,1fr)}
+  .lp-plans{grid-template-columns:minmax(0,1fr)}
   .lp-final{padding:44px 20px;border-radius:26px}
 }
 
@@ -626,7 +645,7 @@ body.lb-open{overflow:hidden}
 @media (prefers-reduced-motion:reduce){aside{transition:none !important}}
 @media print{
   body{background:#fff}
-  .top-row .btn-primary,.child-bar,.search,.demo,.flash,.fab,.entry-actions,.confirm,aside .aside-actions,#allergyCard,#formHost,.tabs,#medCard .btn-link,.med-form,.top-actions,.top-deco,.child-delete,.occ-actions,.app-foot,.lightbox,#shareCard,.list-more,.child-chip .shared-ico{display:none !important}
+  .top-row .btn-primary,.child-bar,.search,.demo,.flash,.fab,.entry-actions,.confirm,aside .aside-actions,#allergyCard,#formHost,.tabs,#medCard .btn-link,.med-form,.top-actions,.top-deco,.child-delete,.occ-actions,.app-foot,.lightbox,#shareCard,.list-more,.prem-hint,.child-chip .shared-ico{display:none !important}
   .top-band{background:none;color:var(--text)}
   .top-band .brand-name{color:var(--text)}
   .top-band .brand-sub{color:var(--muted)}
@@ -764,7 +783,7 @@ body.lb-open{overflow:hidden}
           </svg>
         </div>
         <h3 data-i18n>Obroci i reakcije</h3>
-        <p data-i18n>Što je dijete jelo i kada, s alergenima s EU popisa od 14 alergena. Ako je bilo reakcije, upiši simptome, jačinu i nakon koliko se javila. Možeš dodati i fotografiju obroka ili deklaracije.</p>
+        <p data-i18n>Što je dijete jelo i kada, s alergenima s EU popisa od 14 alergena. Ako je bilo reakcije, upiši simptome, jačinu i nakon koliko se javila. Uz Premium možeš dodati i fotografiju obroka ili deklaracije.</p>
         <div class="lp-mini" aria-hidden="true">
           <div class="lp-mini-row"><b>10:00</b><span data-i18n>Keks iz vrtića</span><span class="badge mod" data-i18n>Reakcija</span></div>
           <div class="tags"><span class="tag">Gluten</span><span class="tag warn" data-i18n>Mlijeko · poznata alergija</span></div>
@@ -867,7 +886,7 @@ body.lb-open{overflow:hidden}
       <li class="lp-step">
         <div class="num" aria-hidden="true"><span>1</span><svg width="40" height="40"><use href="#gLogo"/></svg></div>
         <h3 data-i18n>Prijavi se Google računom</h3>
-        <p data-i18n>Bez nove lozinke i bez obrazaca. Dodaj dijete, a ako imaš više djece, svako ima svoj dnevnik.</p>
+        <p data-i18n>Bez nove lozinke i bez obrazaca. Dodaj dijete; uz Premium i više djece, svako sa svojim dnevnikom.</p>
       </li>
       <li class="lp-step">
         <div class="num" aria-hidden="true"><span>2</span><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><path d="M12 8v6M9 11h6"/><path d="M11 18.5h2"/></svg></div>
@@ -932,19 +951,52 @@ body.lb-open{overflow:hidden}
       </div>
       <div class="lp-trust-item">
         <span class="ic" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.3 0 4 1.5 4.5 4.5"/></svg></span>
-        <b data-i18n>Više djece</b><span data-i18n>Svako dijete ima svoje obroke, lijekove, mjerenja i poznate alergije.</span>
+        <b data-i18n>Više djece</b><span data-i18n>Uz Premium svako dijete ima svoje obroke, lijekove, mjerenja i poznate alergije.</span>
       </div>
     </div>
   </div>
 </section>
 
+<section class="lp-section" style="padding-top:8px" aria-labelledby="lpPlansTitle">
+  <div class="lp-wrap">
+    <div class="lp-head">
+      <span class="lp-kicker" data-i18n>Besplatno i Premium</span>
+      <h2 id="lpPlansTitle" data-i18n>Bilježenje je uvijek besplatno</h2>
+      <p class="lp-sub" data-i18n>Novi račun prvih 14 dana dobiva Premium besplatno, bez kartice. Nakon toga biraš: nastaviš besplatno ili uz pretplatu. Podaci se ne brišu.</p>
+    </div>
+    <div class="lp-plans">
+      <div class="lp-plan">
+        <b data-i18n>Besplatno</b>
+        <span class="lp-price" data-i18n>0 €</span>
+        <ul class="lp-list">
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Obroci, reakcije, terapije i temperatura za jedno dijete</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Popisi i Pregled za zadnjih 30 dana</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Izvještaj za liječnika (PDF, ispis, poveznica) za zadnjih 30 dana</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>CSV izvoz cijele povijesti</span></li>
+        </ul>
+      </div>
+      <div class="lp-plan lp-plan-prem">
+        <b data-i18n>Premium</b>
+        <span class="lp-price" data-i18n>3,99 € mjesečno ili 24,99 € godišnje</span>
+        <ul class="lp-list">
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Cijela povijest u popisima i Pregledu</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Izvještaj za liječnika za bilo koje razdoblje</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Dijeljenje dnevnika s drugim roditeljem</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Podsjetnici za terapije</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Fotografije obroka i deklaracija</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Više djece</span></li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
 <section class="lp-section" style="padding-top:8px;padding-bottom:0" aria-labelledby="lpFinalTitle">
   <div class="lp-wrap">
     <div class="lp-final">
       <svg class="lp-final-art a1" viewBox="0 0 220 220" aria-hidden="true"><use href="#lpPlate"/></svg>
       <svg class="lp-final-art a2" viewBox="0 0 220 220" aria-hidden="true"><use href="#lpPlate"/></svg>
       <h2 id="lpFinalTitle" data-i18n>Upiši današnji ručak, a ostalo dolazi samo</h2>
-      <p data-i18n>Prijava traje nekoliko sekundi. Za početak ti pokažemo primjere, da odmah vidiš kako dnevnik izgleda.</p>
+      <p data-i18n>Prijava traje nekoliko sekundi, a prvih 14 dana Premium je besplatan. Za početak ti pokažemo primjere, da odmah vidiš kako dnevnik izgleda.</p>
       <div class="lp-cta">
         <button type="button" class="btn google-btn" data-action="sign-in" data-i18n>
           <svg aria-hidden="true" width="18" height="18"><use href="#gLogo"/></svg>

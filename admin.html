@@ -205,6 +205,24 @@ details.tbl .scroll{max-height:260px;overflow:auto}
   .user-name{max-width:120px}
   .kpi-value{font-size:26px}
 }
+/* Premium u tablici korisnika i dijalog za ručnu dodjelu */
+.prem-cell{display:flex;align-items:center;gap:8px;white-space:nowrap}
+.prem-cell .badge{text-transform:none;letter-spacing:0;font-size:12px}
+.badge.paddle{background:#F5F3FF;border-color:#C4B5FD;color:#5B21B6}
+.badge.manual{background:var(--tint);border-color:var(--accent);color:var(--accent-text)}
+.badge.trial{background:#FFFBEB;border-color:#FCD34D;color:#92400E}
+.badge.free{color:var(--muted)}
+.prem-dlg{border:1px solid var(--line);border-radius:16px;padding:0;max-width:440px;width:calc(100% - 32px);color:var(--text)}
+.prem-dlg::backdrop{background:rgba(23,33,31,.45)}
+.prem-dlg form{display:flex;flex-direction:column;gap:12px;padding:22px}
+.prem-dlg h2{margin:0;font-size:19px}
+.prem-dlg p{margin:0}
+.prem-dlg fieldset{border:1px solid var(--line);border-radius:12px;padding:10px 14px 14px;margin:0;display:flex;flex-direction:column;gap:8px}
+.prem-dlg legend{font-weight:600;padding:0 4px}
+.prem-dlg .radio{display:flex;align-items:center;gap:8px;min-height:32px}
+.prem-dlg .field{min-height:44px;padding:8px 12px;border:1px solid var(--line2);border-radius:10px;font:inherit;width:100%}
+.prem-dlg .dlg-actions{display:flex;flex-wrap:wrap;gap:8px}
+.prem-dlg .dlg-note{font-size:13px}
 </style>
 </head>
 <body>
@@ -275,6 +293,29 @@ details.tbl .scroll{max-height:260px;overflow:auto}
 </div>
 
 <div class="tip" id="tip" role="tooltip" hidden></div>
+
+<dialog class="prem-dlg" id="premDlg" aria-labelledby="premTitle">
+  <form method="dialog" id="premForm">
+    <h2 id="premTitle">Premium</h2>
+    <p class="muted" id="premNow"></p>
+    <fieldset>
+      <legend>Ručni Premium</legend>
+      <label class="radio"><input type="radio" name="premMode" value="forever" checked> Bez roka</label>
+      <label class="radio"><input type="radio" name="premMode" value="until"> Do datuma (uključivo)</label>
+      <label for="premUntil" class="sr-only">Datum isteka</label>
+      <input type="date" id="premUntil" class="field">
+    </fieldset>
+    <label for="premNote">Napomena <span class="muted">(vidi je samo admin)</span></label>
+    <input type="text" id="premNote" class="field" maxlength="200" placeholder="npr. beta tester, partner, povrat novca…">
+    <div class="alert-err" id="premErr" hidden></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-primary" data-action="prem-save" id="premSave">Spremi</button>
+      <button type="button" class="btn" data-action="prem-revoke" id="premRevoke">Ukloni ručni Premium</button>
+      <button type="button" class="btn" data-action="prem-close">Odustani</button>
+    </div>
+    <p class="muted dlg-note">Ručni Premium vrijedi uz Paddle pretplatu i probni rok; kad istekne, korisnik se vraća na ono što ima.</p>
+  </form>
+</dialog>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js" defer></script>
 <script src="config.js" defer></script>
