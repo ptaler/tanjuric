@@ -110,11 +110,23 @@
   }
   function signOut() { sb.auth.signOut({ scope: 'local' }); }
 
+  // Googleov gumb na našoj stranici (google-signin.js); ako se ne učita, ostaje gumb s preusmjeravanjem.
+  function mountGoogle() {
+    if (!window.TanjuricGoogle) return;
+    TanjuricGoogle.init({
+      sb: sb, clientId: CFG.googleClientId, locale: 'hr',
+      onStart: function () { $('#loginError').hidden = true; },
+      onError: function (msg) { var e = $('#loginError'); e.hidden = false; e.textContent = 'Prijava nije uspjela: ' + msg; }
+    }).then(function (ok) {
+      if (ok && !state.user) TanjuricGoogle.renderButtons([document.querySelector('#loginScreen [data-action="sign-in"]')], { theme: 'filled_blue', locale: 'hr' });
+    });
+  }
+
   function onUser(user) {
     if (state.ready && (user && user.id) === (state.user && state.user.id)) return;
     state.ready = true;
     state.user = user; state.overview = null; state.users = [];
-    if (!user) { show('login'); return; }
+    if (!user) { show('login'); mountGoogle(); return; }
     var name = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || user.email || '';
     $('#userName').textContent = name;
     $('#userName').title = user.email || '';
