@@ -8,7 +8,7 @@ window.TANJURIC_CONFIG = {
   googleClientId: '369792162165-f6r3qq1do9d1kcd4vl8aj6kca01d0d12.apps.googleusercontent.com',
   // Paddle Billing: client-side token i ID-jevi cijena su javni (Paddle.js ih šalje iz preglednika).
   // env 'sandbox' = Paddleovo probno okruženje (testne kartice, bez naplate).
-  // prices: Tanjurić Premium, mjesečno 5 € i godišnje 50 €, s uključenim PDV-om (porezni način 'location',
+  // prices: Tanjurić Premium, mjesečno 5 € i godišnje 45 €, s uključenim PDV-om (porezni način 'location',
   // pa kupac u EU plaća točno taj iznos). Iznosi za prikaz su u app.js (PLAN_LABEL). Plan bez ID-ja se ne nudi.
   paddle: {
     env: 'sandbox',
