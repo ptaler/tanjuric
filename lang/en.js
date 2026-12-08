@@ -281,6 +281,9 @@ window.I18N.add('en', {
 
   // ---------- podsjetnici ----------
   'Podsjetnici': 'Reminders',
+  'Dodaj Tanjurić na početni zaslon i otvaraj ga jednim dodirom, kao aplikaciju.': 'Add Tanjurić to your Home Screen and open it with one tap, like an app.',
+  'Dodaj na početni zaslon': 'Add to Home Screen',
+  'Dodirni {icon} Dijeli, zatim „Dodaj na početni zaslon”.': 'Tap {icon} Share, then “Add to Home Screen”.',
   'Na iPhoneu podsjetnici rade kad Tanjurić dodaš na početni zaslon: u Safariju dodirni Dijeli, zatim „Dodaj na početni zaslon”, pa otvori Tanjurić odande.': 'On iPhone, reminders work once you add Tanjurić to your Home Screen: in Safari, tap Share, then “Add to Home Screen”, and open Tanjurić from there.',
   'Ovaj preglednik ne podržava obavijesti.': 'This browser doesn’t support notifications.',
   'Obavijesti za Tanjurić blokirane su u postavkama preglednika. Dopusti ih ondje, pa uključi podsjetnike.': 'Notifications for Tanjurić are blocked in your browser settings. Allow them there, then turn reminders on.',

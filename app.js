@@ -57,6 +57,7 @@
     card: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19"/><path d="M6.5 15h4"/></svg>',
     star: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
     link: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',
+    share: '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="vertical-align:-3px"><path d="M12 3v12"/><path d="m8 7 4-4 4 4"/><path d="M8 11H6a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-6a2 2 0 0 0-2-2h-2"/></svg>',
     search: '<svg aria-hidden="true" width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#A9B4B1" stroke-width="1.6" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>'
   };
 
@@ -1287,7 +1288,49 @@
     $('#demoBanner').innerHTML = inviteBannerHtml() + paused + legacy + (hasDemo
       ? '<div class="demo"><span>' + tx('Prikazani su <strong>primjeri</strong> da vidiš kako dnevnik izgleda. Primjeri se ne spremaju na tvoj račun.') + '</span>' +
         '<button type="button" class="btn-link" data-action="clear-demo">' + tx('Obriši primjere i kreni ispočetka') + '</button></div>'
-      : '');
+      : '') + installBannerHtml();
+  }
+
+  // ---------- dodavanje na početni zaslon ----------
+  // Android (Chrome, Edge, Samsung Internet) javlja beforeinstallprompt kad se Tanjurić može instalirati,
+  // pa traka nudi gumb koji otvara prozor preglednika za instalaciju. Na iPhoneu stranica to ne može
+  // pokrenuti, pa traka daje uputu (Dijeli → Dodaj na početni zaslon). Traka se ne prikazuje na
+  // računalu s mišem, u već dodanoj aplikaciji ni nakon što je korisnik na ovom uređaju odbije.
+  var INSTALL_KEY = 'tanjuric_install_dismissed';
+  var installPrompt = null;
+  function installDismissed() { try { return !!localStorage.getItem(INSTALL_KEY); } catch (e) { return false; } }
+  function dismissInstall() { try { localStorage.setItem(INSTALL_KEY, '1'); } catch (e) { /* ignore */ } }
+  function installBannerHtml() {
+    if (isStandalone() || installDismissed()) return '';
+    if (!window.matchMedia || matchMedia('(hover:hover) and (pointer:fine)').matches) return '';
+    var lead = tx('Dodaj Tanjurić na početni zaslon i otvaraj ga jednim dodirom, kao aplikaciju.');
+    if (installPrompt) {
+      return '<div class="demo invite-banner"><span>' + lead + '</span>' +
+        '<button type="button" class="btn btn-primary" data-action="install" data-fk="install">' + tx('Dodaj na početni zaslon') + '</button>' +
+        '<button type="button" class="btn-link" data-action="install-dismiss">' + tx('Ne, hvala') + '</button></div>';
+    }
+    if (isIos()) {
+      return '<div class="demo invite-banner"><span>' + lead + ' ' +
+        tx('Dodirni {icon} Dijeli, zatim „Dodaj na početni zaslon”.', { icon: ICON.share }) + '</span>' +
+        '<button type="button" class="btn-link" data-action="install-dismiss">' + tx('U redu') + '</button></div>';
+    }
+    return '';
+  }
+  function installRerender() { if (!$('#appShell').hidden) renderDemoBanner(); }
+  window.addEventListener('beforeinstallprompt', function (ev) {
+    ev.preventDefault();   // umjesto Chromeove trake pri dnu prikazuje se naša, u aplikaciji
+    installPrompt = ev;
+    installRerender();
+  });
+  window.addEventListener('appinstalled', function () { installPrompt = null; installRerender(); });
+  function promptInstall() {
+    var p = installPrompt; if (!p) return;
+    installPrompt = null;   // isti događaj se ne može ponovno upotrijebiti
+    p.prompt();
+    p.userChoice.then(function (choice) {
+      if (choice && choice.outcome !== 'accepted') dismissInstall();
+      installRerender();
+    }, installRerender);
   }
 
   // ---------- render: list ----------
@@ -3382,6 +3425,8 @@
       case 'sheet-open': openSheet(v); break;
       case 'sheet-close': closeSheet(true); break;
       case 'push-on': enablePush(); break;
+      case 'install': promptInstall(); break;
+      case 'install-dismiss': dismissInstall(); renderDemoBanner(); break;
       case 'push-off':
         disablePush().then(function () {
           renderRemindCard(activeChild());
