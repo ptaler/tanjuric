@@ -223,6 +223,13 @@ details.tbl .scroll{max-height:260px;overflow:auto}
 .prem-dlg .field{min-height:44px;padding:8px 12px;border:1px solid var(--line2);border-radius:10px;font:inherit;width:100%}
 .prem-dlg .dlg-actions{display:flex;flex-wrap:wrap;gap:8px}
 .prem-dlg .dlg-note{font-size:13px}
+.btn-danger{background:#B91C1C;border-color:#B91C1C;color:#fff}
+.btn-danger:hover{background:#991B1B}
+.btn-del{color:#991B1B}
+.btn-del:hover{background:#FEE2E2}
+.users td.act{width:1%}
+.del-list{margin:0;padding-left:20px}
+.del-list li{margin:2px 0}
 </style>
 </head>
 <body>
@@ -319,6 +326,24 @@ details.tbl .scroll{max-height:260px;overflow:auto}
       <button type="button" class="btn" data-action="prem-close">Odustani</button>
     </div>
     <p class="muted dlg-note">Ručni Premium dodaje se uz Paddle pretplatu i probni rok, ne zamjenjuje ih. Korisnik ima Premium dok vrijedi bilo što od toga. Kad ručni istekne ili ga ukloniš, Premium mu ostaje samo ako još ima pretplatu ili probni rok.</p>
+  </form>
+</dialog>
+
+<dialog class="prem-dlg" id="delDlg" aria-labelledby="delTitle">
+  <form method="dialog" id="delForm">
+    <h2 id="delTitle">Obrisati korisnika?</h2>
+    <p id="delWho"></p>
+    <p>Trajno se brišu račun i svi njegovi podaci:</p>
+    <ul class="del-list" id="delWhat"></ul>
+    <p class="note-warn" id="delPaddle" hidden>Korisnik ima Paddle pretplatu. Ako se još naplaćuje, račun se neće obrisati: pretplatu najprije otkaži u Paddleu.</p>
+    <p class="muted dlg-note">Djeca koju je podijelio s drugim roditeljima nestaju i njima. Brisanje se ne može poništiti; korisnik se može ponovno registrirati, ali kao novi račun bez podataka.</p>
+    <label for="delConfirm" id="delConfirmLabel">Za potvrdu upiši e-mail korisnika</label>
+    <input type="text" id="delConfirm" class="field" autocomplete="off" spellcheck="false">
+    <div class="alert-err" id="delErr" hidden></div>
+    <div class="dlg-actions">
+      <button type="button" class="btn btn-danger" data-action="del-run" id="delRun" disabled>Obriši trajno</button>
+      <button type="button" class="btn" data-action="del-close" id="delCancel">Odustani</button>
+    </div>
   </form>
 </dialog>
 

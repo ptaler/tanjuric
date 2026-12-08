@@ -553,7 +553,7 @@
       return '<th scope="col"' + (c.n ? ' class="n"' : '') + (on ? ' aria-sort="' + (state.sort.dir > 0 ? 'ascending' : 'descending') + '"' : '') + '>' +
         '<button type="button" data-action="usort" data-key="' + c.key + '"' + (c.title ? ' title="' + esc(c.title) + '"' : '') + '>' + esc(c.label) +
         '<span aria-hidden="true">' + arrow + '</span></button></th>';
-    }).join('');
+    }).join('') + '<th scope="col"><span class="sr-only">Radnje</span></th>';
     var list = visibleUsers(), shown = list.slice(0, state.limit);
     $('#uBody').innerHTML = shown.length ? shown.map(function (u) {
       var st = stateOf(u), isNew = Date.now() - ts(u.created_at) < 7 * DAY;
@@ -569,8 +569,9 @@
         '<td>' + whenHtml(u.last_activity) + '</td>' +
         n(u.active_days_30) + n(u.children) + n(u.meals) + n(u.reactions) + n(u.meds) + n(u.doses) + n(u.temps) +
         '<td class="n"' + (u.photos ? ' title="' + esc(bytes(u.photo_bytes)) + '"' : '') + '>' + (u.photos ? int(u.photos) : '<span class="zero">0</span>') + '</td>' +
+        delCell(u) +
         '</tr>';
-    }).join('') : '<tr><td colspan="' + COLS.length + '"><div class="empty">Nema korisnika za ovaj filtar.</div></td></tr>';
+    }).join('') : '<tr><td colspan="' + (COLS.length + 1) + '"><div class="empty">Nema korisnika za ovaj filtar.</div></td></tr>';
     $('#uCount').textContent = 'Prikazano ' + shown.length + ' od ' + list.length +
       (list.length < state.users.length ? ' (ukupno ' + state.users.length + ')' : '');
     var rest = list.length - shown.length;
@@ -583,6 +584,85 @@
     var note = g && g.note ? ' title="' + esc('Napomena: ' + g.note) + '"' : '';
     return '<td><div class="prem-cell"><span class="badge ' + b.cls + '"' + note + '>' + esc(b.label) + '</span>' +
       '<button type="button" class="btn btn-sm" data-action="prem" data-id="' + esc(u.id) + '" aria-label="' + esc('Uredi Premium: ' + (u.name || u.email || 'korisnik')) + '">Uredi</button></div></td>';
+  }
+
+  function delCell(u) {
+    var who = u.name || u.email || 'korisnik';
+    // Administratora (i sebe) se ne briše odavde: najprije ga treba maknuti iz public.admins.
+    var off = u.is_admin ? ' disabled title="Administratora se ne može obrisati. Najprije ga ukloni iz tablice admins."' : '';
+    return '<td class="act"><button type="button" class="btn btn-sm btn-del" data-action="del" data-id="' + esc(u.id) + '"' + off +
+      ' aria-label="' + esc('Obriši korisnika: ' + who) + '">' +
+      '<svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>' +
+      'Obriši</button></td>';
+  }
+
+  // ---------- brisanje korisnika ----------
+  var delFor = null;
+  var DEL_ERR = {
+    auth: 'Prijava je istekla. Osvježi stranicu i prijavi se ponovno.',
+    forbidden: 'Nemaš administratorska prava.',
+    self: 'Ne možeš obrisati vlastiti račun.',
+    not_found: 'Korisnik više ne postoji. Osvježi popis.',
+    is_admin: 'Administratora se ne može obrisati. Najprije ga ukloni iz tablice admins.',
+    subscription: 'Korisnik ima Paddle pretplatu koja se još naplaćuje. Najprije je otkaži u Paddleu, pa pokušaj ponovno.',
+    storage: 'Fotografije se nisu obrisale, pa ni račun. Pokušaj ponovno.',
+    'delete': 'Fotografije su obrisane, ali račun nije. Pokušaj ponovno.'
+  };
+  function delWord(u) { return (u.email || 'obriši').trim(); }
+  function delDialog(id) {
+    var u = state.users.filter(function (x) { return x.id === id; })[0]; if (!u || u.is_admin) return;
+    delFor = u;
+    $('#delWho').innerHTML = '<b>' + esc(u.name || '(bez imena)') + '</b>' + (u.email ? ' · ' + esc(u.email) : '') +
+      '<br><span class="muted">Registriran ' + esc(fmtDate.format(new Date(u.created_at))) + ', zadnja aktivnost ' + esc(rel(u.last_activity)) + '</span>';
+    function li(n, one, few, many) { return '<li><b class="num">' + int(n) + '</b> ' + plural(n, one, few, many) + '</li>'; }
+    $('#delWhat').innerHTML = li(u.children || 0, 'profil djeteta', 'profila djece', 'profila djece') +
+      li(u.meals || 0, 'obrok', 'obroka', 'obroka') +
+      li(u.meds || 0, 'lijek', 'lijeka', 'lijekova') +
+      li(u.doses || 0, 'doza', 'doze', 'doza') +
+      li(u.temps || 0, 'mjerenje temperature', 'mjerenja temperature', 'mjerenja temperature') +
+      li(u.photos || 0, 'fotografija', 'fotografije', 'fotografija') +
+      '<li>Premium (ručni i probni rok), dijeljenja, poveznice za liječnika i podsjetnici</li>';
+    $('#delPaddle').hidden = premOf(u).source !== 'paddle';
+    $('#delConfirmLabel').textContent = u.email ? 'Za potvrdu upiši e-mail korisnika' : 'Za potvrdu upiši riječ „obriši”';
+    $('#delConfirm').value = '';
+    $('#delConfirm').placeholder = delWord(u);
+    delBusy(false); delError('');
+    $('#delRun').disabled = true;
+    $('#delDlg').showModal();
+    $('#delConfirm').focus();
+  }
+  function delMatches() {
+    return !!delFor && $('#delConfirm').value.trim().toLocaleLowerCase('hr') === delWord(delFor).toLocaleLowerCase('hr');
+  }
+  function delBusy(on) {
+    $('#delRun').disabled = on || !delMatches();
+    $('#delCancel').disabled = on;
+    $('#delConfirm').disabled = on;
+    $('#delRun').textContent = on ? 'Brišem…' : 'Obriši trajno';
+  }
+  function delError(msg) { var e = $('#delErr'); e.hidden = !msg; e.textContent = msg || ''; }
+  function delRun() {
+    if (!delFor || !delMatches()) return;
+    var u = delFor;
+    delBusy(true); delError('');
+    sb.functions.invoke('admin-delete-user', { body: { user_id: u.id } }).then(function (res) {
+      if (!res.error) return res.data;
+      // Na grešci (4xx/5xx) tijelo odgovora je u res.error.context (Response).
+      var ctx = res.error.context;
+      return (ctx && ctx.json ? ctx.json().catch(function () { return null; }) : Promise.resolve(null)).then(function (b) {
+        throw { code: b && b.error, message: res.error.message };
+      });
+    }).then(function () {
+      state.users = state.users.filter(function (x) { return x.id !== u.id; });
+      delFor = null;
+      $('#delDlg').close();
+      renderUsers();
+      load();   // svježe brojke u pregledu
+    }).catch(function (err) {
+      console.error('admin-delete-user:', err);
+      delBusy(false);
+      delError(DEL_ERR[err && err.code] || 'Korisnik nije obrisan' + (err && err.message ? ': ' + err.message : '. Pokušaj ponovno.'));
+    });
   }
 
   // ---------- ručni Premium ----------
@@ -701,6 +781,9 @@
         premRun(function (u) { return sb.rpc('admin_end_trial', { p_user: u.id }); });
         break;
       case 'prem-close': $('#premDlg').close(); break;
+      case 'del': delDialog(b.getAttribute('data-id')); break;
+      case 'del-run': delRun(); break;
+      case 'del-close': $('#delDlg').close(); break;
       case 'usort': {
         var k = b.getAttribute('data-key');
         if (state.sort.key === k) state.sort.dir = -state.sort.dir;
@@ -715,7 +798,12 @@
   document.addEventListener('input', function (ev) {
     if (ev.target.id === 'uq') { state.q = ev.target.value; state.limit = PAGE; renderUsers(); }
     if (ev.target.id === 'premUntil') document.querySelector('input[name="premMode"][value="until"]').checked = true;
+    if (ev.target.id === 'delConfirm') $('#delRun').disabled = !delMatches();
   });
+  // Enter u polju za potvrdu ne smije zatvoriti dijalog (form method="dialog"), nego pokrenuti brisanje.
+  $('#delForm').addEventListener('submit', function (ev) { ev.preventDefault(); delRun(); });
+  // Dok brisanje traje, Esc ne zatvara dijalog.
+  $('#delDlg').addEventListener('cancel', function (ev) { if ($('#delCancel').disabled) ev.preventDefault(); });
   $('#period').addEventListener('change', function () {
     try { localStorage.setItem(PERIOD_KEY, $('#period').value); } catch (e) { /* ignore */ }
     load();
