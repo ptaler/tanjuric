@@ -3,6 +3,9 @@
 window.TANJURIC_CONFIG = {
   supabaseUrl: 'https://winipyhywkgcdmekkfct.supabase.co',
   supabaseKey: 'sb_publishable_OkUMXB-LxSFyeYU237zwPQ_5i0_QLOW',
+  // Google OAuth web client (isti kao u Supabaseu, Authentication > Providers > Google).
+  // Za prijavu Googleovim gumbom na našoj domeni (google-signin.js). Prazno = staro preusmjeravanje.
+  googleClientId: '369792162165-f6r3qq1do9d1kcd4vl8aj6kca01d0d12.apps.googleusercontent.com',
   // Paddle Billing: client-side token i ID-jevi cijena su javni (Paddle.js ih šalje iz preglednika).
   // env 'sandbox' = Paddleovo probno okruženje (testne kartice, bez naplate).
   // prices: Tanjurić Premium, mjesečno 3,99 € i godišnje 24,99 € (iznosi za prikaz su u app.js, PLAN_LABEL).

@@ -533,6 +533,9 @@ body.lb-open{overflow:hidden}
 .lp-final p{max-width:520px;font-size:17px;line-height:1.55}
 .lp-final .lp-cta{width:100%;margin-top:14px}
 .lp-final .google-btn{border-color:#fff}
+/* Googleov gumb (google-signin.js): iframe najviše 400 px, poravnat kao naš gumb */
+.gsi-slot{min-height:44px;display:flex;justify-content:flex-start}
+.lp-final .gsi-slot{justify-content:center}
 .lp-final .alert-err{text-align:left}
 .lp-final-art{position:absolute;opacity:.16;pointer-events:none}
 .lp-final-art.a1{width:220px;left:-50px;bottom:-60px;transform:rotate(18deg)}
@@ -1178,6 +1181,7 @@ body.lb-open{overflow:hidden}
 <script src="lang/en.js" defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js" defer></script>
 <script src="config.js" defer></script>
+<script src="google-signin.js" defer></script>
 <script src="app.js" defer></script>
 <!-- Vercel Web Analytics (bez kolačića). Šalje se samo adresa bez upita i #: u njima su
      token pozivnice (?pozivnica=), ID djeteta (?terapije=) i tokeni prijave. -->

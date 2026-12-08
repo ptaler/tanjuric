@@ -3831,9 +3831,39 @@
     ['#langSwitchLp', '#langSwitchApp'].forEach(function (s) { var el = $(s); if (el) el.innerHTML = html; });
   }
   renderLangSwitch();
+  // Googleov gumb na našoj stranici (google-signin.js); dok se ne učita, ili ako se ne učita,
+  // vrijede naši gumbi sa starim preusmjeravanjem preko Supabasea.
+  var gsiOn = false;
+  function authErr(msg) {
+    var e = $('#authError'); e.hidden = false;
+    e.textContent = tx('Prijava nije uspjela: {msg}', { msg: msg });
+    e.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function mountGoogle() {
+    if (!sb || !window.TanjuricGoogle) return;
+    TanjuricGoogle.init({
+      sb: sb, clientId: CFG.googleClientId, locale: LANG,
+      onStart: function () { $('#authError').hidden = true; },
+      onError: authErr
+    }).then(function (ok) {
+      if (!ok || auth.user) return;
+      gsiOn = true;
+      var hero = $('#signInBtn'), last = document.querySelector('.lp-final .google-btn');
+      TanjuricGoogle.renderButtons([hero], { theme: 'outline', locale: LANG });
+      if (last) TanjuricGoogle.renderButtons([last], { theme: 'outline', locale: LANG });
+    });
+  }
+
   function signIn() {
     var e = $('#authError'); e.hidden = true;
     if (!sb) { e.hidden = false; e.textContent = tx('Prijava trenutno nije dostupna (nedostaje konfiguracija).'); return; }
+    if (gsiOn) {
+      // gumb „Prijava” u izborniku: Googleov prozor za izbor računa, a ispod je i Googleov gumb
+      var slot = $('#signInBtn').nextElementSibling;
+      if (slot) slot.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      TanjuricGoogle.prompt();
+      return;
+    }
     setSignInDisabled(true);
     sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }).then(function (res) {
       if (res.error) {
@@ -3868,7 +3898,7 @@
     ui.invite = null; ui.shareConfirm = null; ui.shareErr = ''; ui.shareBusy = false;
     billing.admin = false; billing.loaded = false; billing.rows = []; billing.busy = false; billing.err = ''; billing.waitUntil = 0;
     prem = { loaded: false, on: false, source: null, until: null, trialEnd: null }; ui.childLimit = false;
-    if (!user) { setSignInDisabled(false); $('#inviteNote').hidden = !pendingInvite(); showScreen('login'); return; }
+    if (!user) { setSignInDisabled(false); $('#inviteNote').hidden = !pendingInvite(); showScreen('login'); mountGoogle(); return; }
     var name = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || user.email || '';
     $('#userName').textContent = name;
     $('#userAvatar').textContent = (name.trim().charAt(0) || '?').toUpperCase();
