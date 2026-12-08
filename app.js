@@ -915,7 +915,7 @@
     return isNaN(d) ? '' : d.toLocaleDateString(I18N.lang === 'en' ? 'en-GB' : 'hr-HR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\.$/, '');
   }
   // Cijene su u Paddleu (config.js paddle.prices); ovdje su samo za prikaz, pa ih pri promjeni treba uskladiti.
-  var PLAN_LABEL = { year: '50 € godišnje', month: '5 € mjesečno' };
+  var PLAN_LABEL = { year: '45 € godišnje', month: '5 € mjesečno' };
   var PREM_PERKS = [
     'Cijela povijest u popisima i Pregledu, ne samo zadnjih 15 dana',
     'Izvještaji: PDF, ispis i poveznica za liječnika',
@@ -928,7 +928,7 @@
     if (!PADDLE) return '<p class="hint">' + tx('Pretplata još nije dostupna.') + '</p>';
     return '<div class="sub-plans">' + ['year', 'month'].filter(function (p) { return PADDLE.prices[p]; }).map(function (p) {
       return '<button type="button" class="btn' + (p === 'year' ? ' btn-primary' : '') + '" data-action="sub-checkout" data-val="' + p + '" data-fk="sub-checkout-' + p + '"' + busy + '>' +
-        (p === 'year' ? ICON.star : '') + esc(tx(PLAN_LABEL[p])) + (p === 'year' ? '<span class="sub-save">' + tx('uštedi 17 %') + '</span>' : '') + '</button>';
+        (p === 'year' ? ICON.star : '') + esc(tx(PLAN_LABEL[p])) + (p === 'year' ? '<span class="sub-save">' + tx('uštedi 25 %') + '</span>' : '') + '</button>';
     }).join('') + '</div>' +
       '<span class="hint">' + tx(billing.busy ? 'Otvaram plaćanje…' : 'Plaćanje, račune i PDV vodi Paddle, naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.') + '</span>';
   }
