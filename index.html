@@ -280,6 +280,7 @@ body.lb-open{overflow:hidden}
 .btn-prem{border-color:var(--accent);color:var(--accent-text);flex:0 0 auto}
 .child-bar .prem-hint{flex:1 1 100%;margin-top:4px}
 .photo-row .prem-hint,.list-older .prem-hint{flex:1 1 100%}
+#exportBox .aside-actions + .prem-hint{margin-top:10px}
 .sub-perks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:14px;color:var(--text2)}
 .sub-perks li{display:flex;align-items:flex-start;gap:8px}
 .sub-perks svg{flex:0 0 auto;margin-top:2px;color:var(--accent)}
@@ -899,7 +900,7 @@ body.lb-open{overflow:hidden}
       <li class="lp-step">
         <div class="num" aria-hidden="true"><span>3</span><svg width="42" height="42" viewBox="0 0 24 24" fill="none" stroke="#0F766E" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/></svg></div>
         <h3 data-i18n>Pokaži liječniku</h3>
-        <p data-i18n>Odaberi razdoblje, izdvoji obroke s reakcijom ili s određenim alergenom, pa ispiši izvještaj, izvezi CSV ili liječniku pošalji poveznicu.</p>
+        <p data-i18n>Odaberi razdoblje, izdvoji obroke s reakcijom ili s određenim alergenom, pa izvezi CSV. Uz Premium ispiši izvještaj, spremi ga kao PDF ili liječniku pošalji poveznicu.</p>
       </li>
     </ol>
   </div>
@@ -915,7 +916,7 @@ body.lb-open{overflow:hidden}
         <ul>
           <li><i aria-hidden="true"><svg width="14" height="14" style="color:#5EEAD4"><use href="#lpCheck"/></svg></i><span data-i18n-html><b>Poznate alergije</b> su istaknute uz svaki obrok u kojem se pojave.</span></li>
           <li><i aria-hidden="true"><svg width="14" height="14" style="color:#5EEAD4"><use href="#lpCheck"/></svg></i><span data-i18n-html><b>Izvoz za odabrano razdoblje:</b> samo obroci s reakcijom, s određenim alergenom, jedan lijek ili samo povišena temperatura.</span></li>
-          <li><i aria-hidden="true"><svg width="14" height="14" style="color:#5EEAD4"><use href="#lpCheck"/></svg></i><span data-i18n-html><b>Uredan izvještaj na papiru</b> s razdobljem, poznatim alergijama i sažetkom, ili CSV za vlastitu arhivu.</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14" style="color:#5EEAD4"><use href="#lpCheck"/></svg></i><span data-i18n-html><b>Uz Premium uredan izvještaj</b> na papiru, u PDF-u ili kao poveznica za liječnika, s razdobljem, poznatim alergijama i sažetkom. CSV za vlastitu arhivu uvijek je besplatan.</span></li>
         </ul>
       </div>
       <div class="lp-paper" aria-hidden="true">
@@ -973,8 +974,7 @@ body.lb-open{overflow:hidden}
         <span class="lp-price" data-i18n>0 €</span>
         <ul class="lp-list">
           <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Obroci, reakcije, terapije i temperatura za jedno dijete</span></li>
-          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Popisi i Pregled za zadnjih 30 dana</span></li>
-          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Izvještaj za liječnika (PDF, ispis, poveznica) za zadnjih 30 dana</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Popisi i Pregled za zadnjih 15 dana</span></li>
           <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>CSV izvoz cijele povijesti</span></li>
         </ul>
       </div>
@@ -983,7 +983,7 @@ body.lb-open{overflow:hidden}
         <span class="lp-price" data-i18n>3,99 € mjesečno ili 24,99 € godišnje</span>
         <ul class="lp-list">
           <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Cijela povijest u popisima i Pregledu</span></li>
-          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Izvještaj za liječnika za bilo koje razdoblje</span></li>
+          <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Izvještaji za liječnika: PDF, ispis i poveznica</span></li>
           <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Dijeljenje dnevnika s drugim roditeljem</span></li>
           <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Podsjetnici za terapije</span></li>
           <li><i aria-hidden="true"><svg width="14" height="14"><use href="#lpCheck"/></svg></i><span data-i18n>Fotografije obroka i deklaracija</span></li>

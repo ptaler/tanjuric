@@ -746,9 +746,9 @@
   // Stanje dolazi iz premium_status() (supabase/migrations/20261207120000_premium.sql):
   // Paddle pretplata, ručna dodjela iz administracije ili probni rok od 14 dana.
   // Bez Premiuma popisi i Pregled pokazuju zadnjih FREE_DAYS dana, a PDF, ispis i poveznica za
-  // liječnika samo razdoblje unutar njih. CSV uvijek daje sve. Poslužitelj sam provodi ono što ima
-  // trošak ili vrijednost: dijeljenje, podsjetnike, fotografije, broj djece i raspon poveznice.
-  var FREE_DAYS = 30;
+  // liječnika nisu dostupni. CSV uvijek daje sve. Poslužitelj sam provodi ono što ima trošak ili
+  // vrijednost: dijeljenje, podsjetnike, fotografije, broj djece i poveznicu za liječnika.
+  var FREE_DAYS = 15;
   var prem = { loaded: false, on: false, source: null, until: null, trialEnd: null };
   function premKey() { return 'tanjuric.prem.' + myId(); }
   // Dok stanje još nije stiglo (ni iz predmemorije), ništa se ne zaključava: poslužitelj ionako provjerava.
@@ -916,8 +916,8 @@
   // Cijene su u Paddleu (config.js paddle.prices); ovdje su samo za prikaz, pa ih pri promjeni treba uskladiti.
   var PLAN_LABEL = { year: '24,99 € godišnje', month: '3,99 € mjesečno' };
   var PREM_PERKS = [
-    'Cijela povijest u popisima i Pregledu, ne samo zadnjih 30 dana',
-    'PDF, ispis i poveznica za liječnika za bilo koje razdoblje',
+    'Cijela povijest u popisima i Pregledu, ne samo zadnjih 15 dana',
+    'Izvještaji: PDF, ispis i poveznica za liječnika',
     'Dijeljenje dnevnika s drugim roditeljem',
     'Podsjetnici za terapije',
     'Fotografije obroka',
@@ -3030,6 +3030,12 @@
     var x = ui.exp;
     var canLink = canDoctorLink(child);
     if (x && x.kind === 'link' && !canLink) x = ui.exp = null;
+    if (!x && !childPremium(child)) {
+      box.innerHTML = '<div class="aside-actions">' +
+        '<button type="button" class="btn" data-action="export-open" data-val="csv" data-fk="exp-open-csv">' + EX_ICON.csv + tx('Izvezi CSV') + '</button></div>' +
+        premiumHint(tx('PDF, ispis i poveznica za liječnika dio su Premiuma. CSV je uvijek besplatan i daje sve zapise.'));
+      return;
+    }
     if (!x) {
       box.innerHTML = '<div class="aside-actions">' +
         '<button type="button" class="btn" data-action="export-open" data-val="csv" data-fk="exp-open-csv">' + EX_ICON.csv + tx('Izvezi CSV') + '</button>' +
@@ -3062,8 +3068,9 @@
         (x.incDoses ? check('noAp', tx('Terapije bez antipiretika'), x.noAp) : '');
     }
     var count = res ? res.count : 0;
-    var locked = !bad && exportLocked(child, x);
-    var lockNote = locked ? premiumHint(tx('Bez Premiuma PDF, ispis i poveznica za liječnika pokrivaju zadnjih {days} dana. CSV uvijek daje sve.', { days: FREE_DAYS })) : '';
+    var locked = exportLocked(child);
+    // CSV panel bez Premiuma nudi samo CSV; ostali paneli tu završe samo ako je Premium istekao dok su bili otvoreni.
+    var lockNote = locked && x.kind !== 'csv' ? premiumHint(tx('PDF, ispis i poveznica za liječnika dio su Premiuma. CSV je uvijek besplatan i daje sve zapise.')) : '';
     var linkPart = '';
     if (x.kind === 'link') {
       linkPart = '<div class="field"><label for="xDays">' + tx('Poveznica vrijedi') + '</label><select id="xDays" class="input" data-xfield="days">' +
@@ -3087,10 +3094,10 @@
       linkPart + lockNote +
       '<div class="aside-actions"><button type="button" class="btn" data-action="export-cancel">' + tx('Odustani') + '</button>' +
       '<button type="button" class="btn' + (x.kind === 'csv' || locked ? ' btn-primary' : '') + '" data-action="export-run" data-val="csv"' + (count ? '' : ' disabled') + '>' + EX_ICON.csv + tx('Preuzmi CSV') + '</button>' +
-      '<button type="button" class="btn' + (x.kind === 'pdf' && !locked ? ' btn-primary' : '') + '" data-action="export-run" data-val="pdf" data-fk="exp-run-pdf"' + (count && !ui.pdfBusy && !locked ? '' : ' disabled') + '>' +
+      (locked ? '' : '<button type="button" class="btn' + (x.kind === 'pdf' ? ' btn-primary' : '') + '" data-action="export-run" data-val="pdf" data-fk="exp-run-pdf"' + (count && !ui.pdfBusy ? '' : ' disabled') + '>' +
         EX_ICON.pdf + tx(ui.pdfBusy ? 'Izrađujem PDF…' : 'Preuzmi PDF') + '</button>' +
-      '<button type="button" class="btn' + (x.kind === 'print' && !locked ? ' btn-primary' : '') + '" data-action="export-run" data-val="print"' + (count && !locked ? '' : ' disabled') + '>' + EX_ICON.print + tx('Ispiši') + '</button>' +
-      (x.kind === 'link' ? '<button type="button" class="btn' + (locked ? '' : ' btn-primary') + '" data-action="export-run" data-val="link" data-fk="exp-run-link"' + (count && !ui.docBusy && !locked ? '' : ' disabled') + '>' +
+      '<button type="button" class="btn' + (x.kind === 'print' ? ' btn-primary' : '') + '" data-action="export-run" data-val="print"' + (count ? '' : ' disabled') + '>' + EX_ICON.print + tx('Ispiši') + '</button>') +
+      (x.kind === 'link' && !locked ? '<button type="button" class="btn' + (locked ? '' : ' btn-primary') + '" data-action="export-run" data-val="link" data-fk="exp-run-link"' + (count && !ui.docBusy && !locked ? '' : ' disabled') + '>' +
         ICON.link + tx(ui.docBusy ? 'Izrađujem…' : 'Napravi poveznicu') + '</button>' : '') +
       '</div></div>';
   }
@@ -3100,8 +3107,8 @@
   // liječnik je otvara na izvjestaj.html#<token> bez prijave (supabase/migrations/20261205120000_doctor_links.sql).
   var DOC_MAX = 450000;   // znakova JSON-a; baza prima najviše 500 000 bajtova
   function canDoctorLink(child) { return !!(child && !child.demo && sb && auth.user); }
-  // Bez Premiuma PDF, ispis i poveznica smiju pokrivati samo zadnjih FREE_DAYS dana (CSV uvijek sve).
-  function exportLocked(child, x) { return !childPremium(child) && x.from < freeFrom(); }
+  // PDF, ispis i poveznica za liječnika dio su Premiuma (CSV je uvijek dostupan).
+  function exportLocked(child) { return !childPremium(child); }
 
   function doctorSnapshot(child, x, res) {
     var known = knownOf(child);
@@ -3116,7 +3123,7 @@
 
   function createDoctorLink() {
     var child = activeChild(), x = ui.exp;
-    if (!canDoctorLink(child) || !x || ui.docBusy || !x.from || !x.to || x.from > x.to || exportLocked(child, x)) return;
+    if (!canDoctorLink(child) || !x || ui.docBusy || !x.from || !x.to || x.from > x.to || exportLocked(child)) return;
     var res = exportData(child, x);
     if (!res.count) return;
     function fail(msg) { ui.docBusy = false; ui.docErr = msg; renderAside(); var b = $('[data-fk="exp-run-link"]'); if (b) b.focus(); }
@@ -3142,7 +3149,7 @@
       if (isPremErr(err)) loadPremium();
       fail(err && err.code === '54000'
         ? tx('Za ovo dijete već postoji 20 važećih poveznica. Poništi neku od njih.')
-        : isPremErr(err) ? tx('Bez Premiuma poveznica za liječnika može pokrivati samo zadnjih {days} dana. Odaberi kraće razdoblje.', { days: FREE_DAYS })
+        : isPremErr(err) ? tx('Poveznica za liječnika dio je Premiuma.')
         : tx('Poveznicu nije moguće napraviti. Provjeri internetsku vezu i pokušaj ponovno.'));
     });
   }
@@ -3211,7 +3218,7 @@
     var child = activeChild(), x = ui.exp; if (!child || !x || !x.from || !x.to || x.from > x.to) return;
     var res = exportData(child, x);
     if (!res.count) return;
-    if (kind !== 'csv' && exportLocked(child, x)) return;
+    if (kind !== 'csv' && exportLocked(child)) return;
     if (kind === 'csv') downloadCsv(child, x, res);
     else if (kind === 'pdf') downloadPdf(child, x, res);
     else printReport(child, x, res);
