@@ -4,7 +4,13 @@
   "outputDirectory": ".",
   "rewrites": [
     { "source": "/admin", "destination": "/admin.html" },
-    { "source": "/izvjestaj", "destination": "/izvjestaj.html" }
+    { "source": "/izvjestaj", "destination": "/izvjestaj.html" },
+    { "source": "/uvjeti", "destination": "/uvjeti.html" },
+    { "source": "/privatnost", "destination": "/privatnost.html" },
+    { "source": "/povrat", "destination": "/povrat.html" },
+    { "source": "/terms", "destination": "/uvjeti.html" },
+    { "source": "/privacy", "destination": "/privatnost.html" },
+    { "source": "/refunds", "destination": "/povrat.html" }
   ],
   "headers": [
     {

@@ -864,7 +864,7 @@
     });
   }
   function startCheckout(plan) {
-    var priceId = PADDLE && PADDLE.prices[plan];
+    var priceId = canBuy() && PADDLE.prices[plan];
     if (!priceId || !auth.user || billing.busy) return;
     var user = auth.user;
     billing.busy = true; billing.err = ''; renderSubCard();
@@ -924,13 +924,18 @@
     'Fotografije obroka',
     'Više djece'
   ];
+  // Sandbox prima javne testne kartice, pa bi svatko mogao „platiti” i dobiti Premium:
+  // dok je config.js na sandboxu, pretplatu nude samo administratorima.
+  function canBuy() { return !!(PADDLE && (PADDLE.env !== 'sandbox' || billing.admin)); }
   function plansHtml(busy) {
-    if (!PADDLE) return '<p class="hint">' + tx('Pretplata još nije dostupna.') + '</p>';
+    if (!canBuy()) return '<p class="hint">' + tx('Pretplata još nije dostupna.') + '</p>';
     return '<div class="sub-plans">' + ['year', 'month'].filter(function (p) { return PADDLE.prices[p]; }).map(function (p) {
       return '<button type="button" class="btn' + (p === 'year' ? ' btn-primary' : '') + '" data-action="sub-checkout" data-val="' + p + '" data-fk="sub-checkout-' + p + '"' + busy + '>' +
         (p === 'year' ? ICON.star : '') + esc(tx(PLAN_LABEL[p])) + (p === 'year' ? '<span class="sub-save">' + tx('uštedi 25 %') + '</span>' : '') + '</button>';
     }).join('') + '</div>' +
-      '<span class="hint">' + tx(billing.busy ? 'Otvaram plaćanje…' : 'Plaćanje, račune i PDV vodi Paddle, naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.') + '</span>';
+      '<span class="hint">' + tx(billing.busy ? 'Otvaram plaćanje…' : 'Plaćanje, račune i PDV vodi Paddle, naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.') + '</span>' +
+      '<span class="hint sub-legal"><a href="uvjeti.html" target="_blank" rel="noopener">' + tx('Uvjeti korištenja') + '</a> · ' +
+      '<a href="povrat.html" target="_blank" rel="noopener">' + tx('Povrat novca u 14 dana') + '</a></span>';
   }
   function renderSubCard() {
     var el = $('#subCard'); if (!el) return;
@@ -939,7 +944,7 @@
     if (!show) { el.innerHTML = ''; return; }
     var busy = billing.busy ? ' disabled' : '';
     var html = '<h2>' + ICON.star + tx('Pretplata') + '</h2>' +
-      (PADDLE && PADDLE.env === 'sandbox' ? '<p class="hint">' + tx('Probni rad: plaćanje je u Paddleovom sandboxu (testne kartice, bez naplate).') + '</p>' : '');
+      (PADDLE && PADDLE.env === 'sandbox' && billing.admin ? '<p class="hint">' + tx('Probni rad: plaćanje je u Paddleovom sandboxu (testne kartice, bez naplate).') + '</p>' : '');
     var s = currentSub();
     var perks = '<ul class="sub-perks">' + PREM_PERKS.map(function (p) { return '<li>' + ICON.check + esc(tx(p)) + '</li>'; }).join('') + '</ul>';
     if ((!billing.loaded || !prem.loaded) && !billing.err) {
