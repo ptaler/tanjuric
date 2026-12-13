@@ -745,7 +745,7 @@
 
   // ---------- Premium ----------
   // Stanje dolazi iz premium_status() (supabase/migrations/20261207120000_premium.sql):
-  // Paddle pretplata, ručna dodjela iz administracije ili probni rok od 14 dana.
+  // Stripe pretplata, ručna dodjela iz administracije ili probni rok od 14 dana.
   // Bez Premiuma popisi i Pregled pokazuju zadnjih FREE_DAYS dana, a PDF, ispis i poveznica za
   // liječnika nisu dostupni. CSV uvijek daje sve. Poslužitelj sam provodi ono što ima trošak ili
   // vrijednost: dijeljenje, podsjetnike, fotografije, broj djece i poveznicu za liječnika.
@@ -789,13 +789,24 @@
   }
   function isPremErr(err) { return !!(err && err.code === 'PREM1'); }
 
-  // ---------- pretplata (Paddle) ----------
-  // Paddle je prodavač (Merchant of Record): Paddle.js otvara njegov checkout, a stanje pretplate
-  // stiže webhookom (Edge Function paddle-webhook) u public.subscriptions, koju ovdje samo čitamo.
-  // Paddle.js se učitava tek na klik „Pretplati se”, pa ostali korisnici ne učitavaju ništa s Paddlea.
-  var PADDLE = CFG.paddle && CFG.paddle.token && CFG.paddle.prices && (CFG.paddle.prices.month || CFG.paddle.prices.year) ? CFG.paddle : null;
+  // ---------- pretplata (Stripe) ----------
+  // Stripe je preko Linka prodavač (Merchant of Record, Managed Payments). Edge Function billing
+  // otvara Stripe Checkout (preusmjeravanje na Stripeovu stranicu), a stanje pretplate stiže
+  // webhookom u public.subscriptions, koju ovdje samo čitamo. Iz Checkouta se vraća na
+  // ?pretplata=ok (plaćeno) ili ?pretplata=odustao; potvrdu tada čekamo dok webhook ne upiše pretplatu.
+  var STRIPE = CFG.stripe && CFG.stripe.prices && (CFG.stripe.prices.month || CFG.stripe.prices.year) ? CFG.stripe : null;
   var SUB_LIVE = { active: true, trialing: true, past_due: true };
-  var billing = { admin: false, loaded: false, rows: [], busy: false, err: '', waitUntil: 0, paddleP: null };
+  var billing = { admin: false, loaded: false, rows: [], busy: false, err: '', waitUntil: 0, pollT: 0 };
+  var subReturn = (function () {
+    try {
+      var params = new URLSearchParams(location.search), r = params.get('pretplata');
+      if (!r) return '';
+      params.delete('pretplata');
+      var qs = params.toString();
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+      return r;
+    } catch (e) { return ''; }
+  })();
 
   function currentSub() {
     var rank = function (s) { return SUB_LIVE[s.status] ? 0 : s.status === 'paused' ? 1 : 2; };
@@ -812,93 +823,59 @@
         if (auth.user !== user) return;
         billing.rows = res.data || []; billing.loaded = true;
         renderSubCard(); renderAsideNav();
+        checkWaiting();
       }).catch(function (err) {
         console.error('Pretplatu nije moguće učitati', err);
         if (auth.user !== user) return;
         billing.err = tx('Stanje pretplate nije moguće učitati.');
         renderSubCard();
+        checkWaiting();
       });
   }
-  function loadPaddle() {
-    if (billing.paddleP) return billing.paddleP;
-    billing.paddleP = new Promise(function (resolve, reject) {
-      var s = document.createElement('script');
-      s.src = 'https://cdn.paddle.com/paddle/v2/paddle.js';
-      s.async = true;
-      s.onload = function () {
-        try {
-          if (PADDLE.env === 'sandbox') window.Paddle.Environment.set('sandbox');
-          window.Paddle.Initialize({ token: PADDLE.token, eventCallback: onPaddleEvent });
-          resolve(window.Paddle);
-        } catch (e) { reject(e); }
-      };
-      s.onerror = function () { reject(new Error('Paddle.js se nije učitao')); };
-      document.head.appendChild(s);
-    });
-    billing.paddleP.catch(function () { billing.paddleP = null; });
-    return billing.paddleP;
-  }
-  // Plaćanje je prošlo u checkoutu; pretplata u bazi pojavi se kad stigne webhook (obično za par sekundi).
-  function onPaddleEvent(ev) {
-    if (!ev || ev.name !== 'checkout.completed') return;
-    billing.waitUntil = Date.now() + 60000; billing.err = '';
-    renderSubCard();
-    pollBilling();
-  }
-  function pollBilling() {
+  // Nakon plaćanja: pretplata se u bazi pojavi kad stigne webhook (obično za par sekundi).
+  function checkWaiting() {
+    clearTimeout(billing.pollT);
     if (!billing.waitUntil) return;
-    loadBilling().then(function () {
-      if (!billing.waitUntil) return;
-      var s = currentSub();
-      if (s && SUB_LIVE[s.status]) {
-        billing.waitUntil = 0; renderSubCard();
-        loadPremium();
-        flash(tx('Pretplata je aktivna.'));
-      } else if (Date.now() > billing.waitUntil) {
-        billing.waitUntil = 0;
-        billing.err = tx('Plaćanje je prošlo, ali potvrda još nije stigla. Osvježi stranicu za minutu.');
-        renderSubCard();
-      } else {
-        setTimeout(pollBilling, 2500);
-      }
-    });
+    var s = currentSub();
+    if (s && SUB_LIVE[s.status]) {
+      billing.waitUntil = 0; billing.err = ''; renderSubCard();
+      loadPremium();
+      flash(tx('Pretplata je aktivna.'));
+    } else if (Date.now() > billing.waitUntil) {
+      billing.waitUntil = 0;
+      billing.err = tx('Plaćanje je prošlo, ali potvrda još nije stigla. Osvježi stranicu za minutu.');
+      renderSubCard();
+    } else {
+      billing.pollT = setTimeout(loadBilling, 2500);
+    }
   }
+  function fnStatus(err) { return err && err.context && err.context.status; }
   function startCheckout(plan) {
-    var priceId = canBuy() && PADDLE.prices[plan];
+    var priceId = canBuy() && STRIPE.prices[plan];
     if (!priceId || !auth.user || billing.busy) return;
-    var user = auth.user;
     billing.busy = true; billing.err = ''; renderSubCard();
-    loadPaddle().then(function (P) {
-      billing.busy = false; renderSubCard();
-      if (auth.user !== user) return;
-      // Paddleov checkout nema hrvatski; bez locale sam bira jezik preglednika ili engleski.
-      var settings = { displayMode: 'overlay', theme: 'light', allowLogout: false };
-      if (I18N.lang === 'en') settings.locale = 'en';
-      P.Checkout.open({
-        items: [{ priceId: priceId, quantity: 1 }],
-        customer: user.email ? { email: user.email } : undefined,
-        customData: { user_id: user.id },   // webhook po ovome povezuje pretplatu s računom
-        settings: settings
-      });
+    sb.functions.invoke('billing/checkout', { body: { price: priceId, lang: I18N.lang } }).then(function (res) {
+      if (res.error || !res.data || !res.data.url) throw res.error || new Error('checkout');
+      location.href = res.data.url;   // Stripeova stranica za plaćanje; busy ostaje dok se ne ode
     }).catch(function (err) {
-      console.error(err);
+      console.error('Plaćanje', err);
       billing.busy = false;
-      billing.err = tx('Plaćanje se trenutno ne može otvoriti. Provjeri vezu i pokušaj ponovno.');
+      if (fnStatus(err) === 409) { billing.err = tx('Već imaš pretplatu.'); loadBilling(); }
+      else billing.err = tx('Plaćanje se trenutno ne može otvoriti. Provjeri vezu i pokušaj ponovno.');
       renderSubCard();
     });
   }
-  // Paddleov portal za kupce (računi, kartica, otkazivanje). Poveznica je jednokratna, pa je
-  // daje Edge Function paddle-portal tek na klik. Prozor se otvara odmah, dok traje klik,
+  // Stripeov portal za kupce (računi, kartica, promjena plana, otkazivanje). Poveznica je
+  // jednokratna, pa je daje Edge Function tek na klik. Prozor se otvara odmah, dok traje klik,
   // jer bi ga preglednik inače blokirao; adresa mu se postavi kad stigne.
   function openPortal(kind) {
     if (billing.busy || !auth.user) return;
     var win = window.open('', '_blank');
     if (win) win.opener = null;
     billing.busy = true; billing.err = ''; renderSubCard();
-    sb.functions.invoke('paddle-portal', { body: {} }).then(function (res) {
+    sb.functions.invoke('billing/portal', { body: { kind: kind === 'cancel' ? 'cancel' : 'manage', lang: I18N.lang } }).then(function (res) {
       if (res.error || !res.data || !res.data.url) throw res.error || new Error('portal');
-      var url = (kind === 'cancel' && res.data.cancel) || res.data.url;
-      if (win) win.location.href = url; else location.href = url;
+      if (win) win.location.href = res.data.url; else location.href = res.data.url;
       billing.busy = false; renderSubCard();
     }).catch(function (err) {
       console.error('Portal za pretplatu', err);
@@ -914,7 +891,7 @@
     // hrvatski datum završava točkom („24. prosinca 2026.”), a rečenica u koju ide ima svoju
     return isNaN(d) ? '' : d.toLocaleDateString(I18N.lang === 'en' ? 'en-GB' : 'hr-HR', { day: 'numeric', month: 'long', year: 'numeric' }).replace(/\.$/, '');
   }
-  // Cijene su u Paddleu (config.js paddle.prices); ovdje su samo za prikaz, pa ih pri promjeni treba uskladiti.
+  // Cijene su u Stripeu (config.js stripe.prices); ovdje su samo za prikaz, pa ih pri promjeni treba uskladiti.
   var PLAN_LABEL = { year: '45 € godišnje', month: '5 € mjesečno' };
   var PREM_PERKS = [
     'Cijela povijest u popisima i Pregledu, ne samo zadnjih 15 dana',
@@ -924,16 +901,16 @@
     'Fotografije obroka',
     'Više djece'
   ];
-  // Sandbox prima javne testne kartice, pa bi svatko mogao „platiti” i dobiti Premium:
-  // dok je config.js na sandboxu, pretplatu nude samo administratorima.
-  function canBuy() { return !!(PADDLE && (PADDLE.env !== 'sandbox' || billing.admin)); }
+  // Testni način prima javne testne kartice, pa bi svatko mogao „platiti” i dobiti Premium:
+  // dok je config.js u testnom načinu, pretplatu nude samo administratorima.
+  function canBuy() { return !!(STRIPE && (STRIPE.mode !== 'test' || billing.admin)); }
   function plansHtml(busy) {
     if (!canBuy()) return '<p class="hint">' + tx('Pretplata još nije dostupna.') + '</p>';
-    return '<div class="sub-plans">' + ['year', 'month'].filter(function (p) { return PADDLE.prices[p]; }).map(function (p) {
+    return '<div class="sub-plans">' + ['year', 'month'].filter(function (p) { return STRIPE.prices[p]; }).map(function (p) {
       return '<button type="button" class="btn' + (p === 'year' ? ' btn-primary' : '') + '" data-action="sub-checkout" data-val="' + p + '" data-fk="sub-checkout-' + p + '"' + busy + '>' +
         (p === 'year' ? ICON.star : '') + esc(tx(PLAN_LABEL[p])) + (p === 'year' ? '<span class="sub-save">' + tx('uštedi 25 %') + '</span>' : '') + '</button>';
     }).join('') + '</div>' +
-      '<span class="hint">' + tx(billing.busy ? 'Otvaram plaćanje…' : 'Plaćanje, račune i PDV vodi Paddle, naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.') + '</span>' +
+      '<span class="hint">' + tx(billing.busy ? 'Otvaram plaćanje…' : 'Plaćanje, račune i PDV vodi Stripe (Link), naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.') + '</span>' +
       '<span class="hint sub-legal"><a href="uvjeti.html" target="_blank" rel="noopener">' + tx('Uvjeti korištenja') + '</a> · ' +
       '<a href="povrat.html" target="_blank" rel="noopener">' + tx('Povrat novca u 14 dana') + '</a></span>';
   }
@@ -944,7 +921,7 @@
     if (!show) { el.innerHTML = ''; return; }
     var busy = billing.busy ? ' disabled' : '';
     var html = '<h2>' + ICON.star + tx('Pretplata') + '</h2>' +
-      (PADDLE && PADDLE.env === 'sandbox' && billing.admin ? '<p class="hint">' + tx('Probni rad: plaćanje je u Paddleovom sandboxu (testne kartice, bez naplate).') + '</p>' : '');
+      (STRIPE && STRIPE.mode === 'test' && billing.admin ? '<p class="hint">' + tx('Probni rad: plaćanje je u Stripeovom testnom načinu (testne kartice, bez naplate).') + '</p>' : '');
     var s = currentSub();
     var perks = '<ul class="sub-perks">' + PREM_PERKS.map(function (p) { return '<li>' + ICON.check + esc(tx(p)) + '</li>'; }).join('') + '</ul>';
     if ((!billing.loaded || !prem.loaded) && !billing.err) {
@@ -955,7 +932,7 @@
       var badge, detail;
       if (s.status === 'past_due') {
         badge = '<span class="badge sev">' + tx('Plaćanje nije uspjelo') + '</span>';
-        detail = tx('Paddle će ponovno pokušati naplatiti. Provjeri karticu u upravljanju pretplatom.');
+        detail = tx('Stripe će ponovno pokušati naplatiti. Provjeri karticu u upravljanju pretplatom.');
       } else if (s.status === 'paused') {
         badge = '<span class="badge mild">' + tx('Pauzirana') + '</span>';
         detail = tx('Pretplata je pauzirana i ne naplaćuje se.');
@@ -974,7 +951,7 @@
         tx('Upravljaj pretplatom') + '</button>' +
         (s.cancel_at || s.status === 'paused' ? '' : '<button type="button" class="btn-link grey" data-action="sub-cancel" data-fk="sub-cancel"' + busy + '>' +
           tx('Otkaži pretplatu') + '</button>') + '</div>' +
-        '<span class="hint">' + tx('Otvara se Paddleov portal: računi, promjena kartice i otkazivanje.') + '</span>';
+        '<span class="hint">' + tx('Otvara se Stripeov portal: računi, promjena kartice i plana te otkazivanje.') + '</span>';
     } else if (prem.on && prem.source === 'admin') {
       html += '<div class="sub-status"><span class="badge ok">' + tx('Premium') + '</span><span class="share-lead">' +
         esc(prem.until ? tx('Premium ti je dodijeljen do {date}.', { date: subDate(prem.until) }) : tx('Premium ti je dodijeljen bez vremenskog ograničenja.')) + '</span></div>' +
@@ -3013,6 +2990,7 @@
     if (w === 'doses' && x.medId) out.filters.push(tx('lijek: {name}', { name: (medById(x.medId) || {}).name || '' }));
     if ((w === 'doses' || (w === 'all' && x.incDoses)) && x.noAp) out.filters.push(tx('terapije bez antipiretika'));
     if (w === 'temps' && x.feverOnly) out.filters.push(tx('samo od 37,5 °C'));
+    if (w === 'all' && x.incTemps && x.feverOnly) out.filters.push(tx('temperatura samo od 37,5 °C'));
     if (w === 'all') {
       var skip = [x.incMeals ? '' : tx('obroke'), x.incDoses ? '' : tx('terapije'), x.incTemps ? '' : tx('temperaturu')].filter(Boolean);
       if (skip.length) out.filters.push(tx('bez: {list}', { list: skip.join(', ') }));
@@ -3022,7 +3000,7 @@
         if (!inRange(it.date)) return false;
         if (it.kind === 'meal' || it.kind === 'react') return x.incMeals && mealOk(it.item);
         if (it.kind === 'dose') return x.incDoses && !(x.noAp && isApDose(it.item));
-        return x.incTemps;
+        return x.incTemps && !(x.feverOnly && it.item.value < 37.5);
       }).reverse();
       out.rows = items.map(function (it) {
         var e = it.item;
@@ -3113,7 +3091,8 @@
     } else {
       extra = '<div class="check-row">' + check('incMeals', tx('Obroci'), x.incMeals) + check('incDoses', tx('Terapije'), x.incDoses) + check('incTemps', tx('Temperatura'), x.incTemps) + '</div>' +
         (x.incMeals ? check('reactOnly', tx('Od obroka samo oni s reakcijom'), x.reactOnly) : '') +
-        (x.incDoses ? check('noAp', tx('Terapije bez antipiretika'), x.noAp) : '');
+        (x.incDoses ? check('noAp', tx('Terapije bez antipiretika'), x.noAp) : '') +
+        (x.incTemps ? check('feverOnly', tx('Samo povišena temperatura (od 37,5 °C)'), x.feverOnly) : '');
     }
     var count = res ? res.count : 0;
     var locked = exportLocked(child);
@@ -3953,7 +3932,11 @@
     push.sub = null; push.prefs = null; push.err = ''; push.busy = false;
     ui.form = null; ui.editingId = null; ui.formKind = null; ui.legacy = null; ui.addingChild = false;
     ui.invite = null; ui.shareConfirm = null; ui.shareErr = ''; ui.shareBusy = false;
-    billing.admin = false; billing.loaded = false; billing.rows = []; billing.busy = false; billing.err = ''; billing.waitUntil = 0;
+    clearTimeout(billing.pollT);
+    billing.admin = false; billing.loaded = false; billing.rows = []; billing.busy = false; billing.err = '';
+    // povratak iz Stripe Checkouta nakon plaćanja: čekaj potvrdu (webhook) do minute
+    billing.waitUntil = user && subReturn === 'ok' ? Date.now() + 60000 : 0;
+    if (user) subReturn = '';
     prem = { loaded: false, on: false, source: null, until: null, trialEnd: null }; ui.childLimit = false;
     if (!user) { setSignInDisabled(false); $('#inviteNote').hidden = !pendingInvite(); showScreen('login'); mountGoogle(); return; }
     var name = (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || user.email || '';
@@ -3996,7 +3979,7 @@
     lastRefresh = Date.now();
     refreshFromServer(false);
     loadShares();
-    loadBilling();   // povratak iz Paddleovog portala (npr. nakon otkazivanja)
+    loadBilling();   // povratak iz Stripeovog portala (npr. nakon otkazivanja)
     loadPremium();   // istek probnog roka, ručna dodjela iz administracije
   }
   document.addEventListener('visibilitychange', function () {

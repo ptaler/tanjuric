@@ -3,12 +3,12 @@
 // Brisanje računa u auth.users kaskadno briše sve njegove retke (djeca, obroci, lijekovi, doze,
 // temperature, termini, dijeljenja, poveznice za liječnika, Premium dodjele, push pretplate).
 // Fotografije su u Storageu i ne brišu se same, pa ih funkcija prvo makne preko Storage API-ja.
-// Paddle pretplata ostaje (user_id = null) radi računa, ali račun s pretplatom koja će se još
-// naplaćivati se ne briše: najprije je treba otkazati u Paddleu.
+// Stripe pretplata ostaje (user_id = null) radi računa, ali račun s pretplatom koja će se još
+// naplaćivati se ne briše: najprije je treba otkazati u Stripeu.
 //
 // Ne briše: vlastiti račun ni račun drugog administratora (najprije ga ukloniti iz public.admins).
 //
-// Deploy: verify_jwt = false; funkcija sama provjerava token pozivatelja (auth.getUser), kao paddle-portal.
+// Deploy: verify_jwt = false; funkcija sama provjerava token pozivatelja (auth.getUser), kao billing.
 //   supabase functions deploy admin-delete-user --no-verify-jwt
 
 import { createClient } from 'npm:@supabase/supabase-js@2';
