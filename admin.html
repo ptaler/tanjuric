@@ -209,7 +209,7 @@ details.tbl .scroll{max-height:260px;overflow:auto}
 /* Premium u tablici korisnika i dijalog za ručnu dodjelu */
 .prem-cell{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .prem-cell .badge{text-transform:none;letter-spacing:0;font-size:12px}
-.badge.paddle{background:#F5F3FF;border-color:#C4B5FD;color:#5B21B6}
+.badge.paid{background:#F5F3FF;border-color:#C4B5FD;color:#5B21B6}
 .badge.manual{background:var(--tint);border-color:var(--accent);color:var(--accent-text)}
 .badge.trial{background:#FFFBEB;border-color:#FCD34D;color:#92400E}
 .badge.free{color:var(--muted)}
@@ -326,7 +326,7 @@ details.tbl .scroll{max-height:260px;overflow:auto}
       <button type="button" class="btn" data-action="prem-revoke" id="premRevoke">Ukloni ručni Premium</button>
       <button type="button" class="btn" data-action="prem-close">Odustani</button>
     </div>
-    <p class="muted dlg-note">Ručni Premium dodaje se uz Paddle pretplatu i probni rok, ne zamjenjuje ih. Korisnik ima Premium dok vrijedi bilo što od toga. Kad ručni istekne ili ga ukloniš, Premium mu ostaje samo ako još ima pretplatu ili probni rok.</p>
+    <p class="muted dlg-note">Ručni Premium dodaje se uz Stripe pretplatu i probni rok, ne zamjenjuje ih. Korisnik ima Premium dok vrijedi bilo što od toga. Kad ručni istekne ili ga ukloniš, Premium mu ostaje samo ako još ima pretplatu ili probni rok.</p>
   </form>
 </dialog>
 
@@ -336,7 +336,7 @@ details.tbl .scroll{max-height:260px;overflow:auto}
     <p id="delWho"></p>
     <p>Trajno se brišu račun i svi njegovi podaci:</p>
     <ul class="del-list" id="delWhat"></ul>
-    <p class="note-warn" id="delPaddle" hidden>Korisnik ima Paddle pretplatu. Ako se još naplaćuje, račun se neće obrisati: pretplatu najprije otkaži u Paddleu.</p>
+    <p class="note-warn" id="delPaid" hidden>Korisnik ima Stripe pretplatu. Ako se još naplaćuje, račun se neće obrisati: pretplatu najprije otkaži u Stripeu.</p>
     <p class="muted dlg-note">Djeca koju je podijelio s drugim roditeljima nestaju i njima. Brisanje se ne može poništiti; korisnik se može ponovno registrirati, ali kao novi račun bez podataka.</p>
     <label for="delConfirm" id="delConfirmLabel">Za potvrdu upiši e-mail korisnika</label>
     <input type="text" id="delConfirm" class="field" autocomplete="off" spellcheck="false">

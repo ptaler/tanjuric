@@ -456,6 +456,7 @@ window.I18N.add('en', {
   'lijek: {name}': 'medicine: {name}',
   'terapije bez antipiretika': 'doses without antipyretics',
   'samo od 37,5 °C': 'only from 37.5 °C',
+  'temperatura samo od 37,5 °C': 'temperatures only from 37.5 °C',
   'obroke': 'meals',
   'terapije': 'medication',
   'temperaturu': 'temperature',
@@ -657,9 +658,9 @@ window.I18N.add('en', {
   'Administracija': 'Admin',
   'Zatvori fotografiju': 'Close photo',
 
-  // ---------- pretplata (Paddle) ----------
+  // ---------- pretplata (Stripe) ----------
   'Pretplata': 'Subscription',
-  'Probni rad: plaćanje je u Paddleovom sandboxu (testne kartice, bez naplate).': 'Test mode: payments run in the Paddle sandbox (test cards, no charges).',
+  'Probni rad: plaćanje je u Stripeovom testnom načinu (testne kartice, bez naplate).': 'Test mode: payments run in Stripe test mode (test cards, no charges).',
 
   // Premium
   'Tanjurić Premium': 'Tanjurić Premium',
@@ -673,7 +674,7 @@ window.I18N.add('en', {
   'Povrat novca': 'Refunds',
   'Povrat novca u 14 dana': '14-day refund',
   'Otvaram plaćanje…': 'Opening checkout…',
-  'Plaćanje, račune i PDV vodi Paddle, naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.': 'Payments, invoices and VAT are handled by Paddle, our authorised reseller. You can cancel any time.',
+  'Plaćanje, račune i PDV vodi Stripe (Link), naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.': 'Payments, invoices and VAT are handled by Stripe (Link), our authorised reseller. You can cancel any time.',
   'Cijela povijest u popisima i Pregledu, ne samo zadnjih 15 dana': 'Your full history in the lists and Overview, not just the last 15 days',
   'Izvještaji: PDF, ispis i poveznica za liječnika': 'Reports: PDF, print and doctor link',
   'Dijeljenje dnevnika s drugim roditeljem': 'Share the diary with the other parent',
@@ -705,7 +706,7 @@ window.I18N.add('en', {
   'Učitavam…': 'Loading…',
   'Potvrđujem plaćanje…': 'Confirming payment…',
   'Plaćanje nije uspjelo': 'Payment failed',
-  'Paddle će ponovno pokušati naplatiti. Provjeri karticu u upravljanju pretplatom.': 'Paddle will try to charge again. Check your card under Manage subscription.',
+  'Stripe će ponovno pokušati naplatiti. Provjeri karticu u upravljanju pretplatom.': 'Stripe will try to charge again. Check your card under Manage subscription.',
   'Pauzirana': 'Paused',
   'Pretplata je pauzirana i ne naplaćuje se.': 'The subscription is paused and is not being charged.',
   'Otkazana': 'Cancelled',
@@ -716,11 +717,12 @@ window.I18N.add('en', {
   'Sljedeća naplata {date}.': 'Next charge on {date}.',
   'Upravljaj pretplatom': 'Manage subscription',
   'Otkaži pretplatu': 'Cancel subscription',
-  'Otvara se Paddleov portal: računi, promjena kartice i otkazivanje.': 'Opens the Paddle portal: invoices, card changes and cancellation.',
+  'Otvara se Stripeov portal: računi, promjena kartice i plana te otkazivanje.': 'Opens the Stripe portal: invoices, card and plan changes, and cancellation.',
   'Prethodna pretplata je završila.': 'Your previous subscription has ended.',
   'Otvaram…': 'Opening…',
   'Pretplati se': 'Subscribe',
   'Pretplata je aktivna.': 'Your subscription is active.',
+  'Već imaš pretplatu.': 'You already have a subscription.',
   'Plaćanje je prošlo, ali potvrda još nije stigla. Osvježi stranicu za minutu.': 'The payment went through, but the confirmation has not arrived yet. Refresh the page in a minute.',
   'Plaćanje se trenutno ne može otvoriti. Provjeri vezu i pokušaj ponovno.': 'Checkout cannot be opened right now. Check your connection and try again.',
   'Upravljanje pretplatom trenutno nije dostupno. Pokušaj ponovno.': 'Subscription management is not available right now. Try again.',

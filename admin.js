@@ -477,7 +477,7 @@
   var COLS = [
     { key: 'name', label: 'Korisnik' },
     { key: 'state', label: 'Stanje' },
-    { key: 'premium', label: 'Premium', title: 'Paddle pretplata, ručni Premium iz administracije ili probni rok' },
+    { key: 'premium', label: 'Premium', title: 'Stripe pretplata, ručni Premium iz administracije ili probni rok' },
     { key: 'created_at', label: 'Registriran' },
     { key: 'last_sign_in_at', label: 'Zadnja prijava' },
     { key: 'last_activity', label: 'Zadnja aktivnost' },
@@ -497,7 +497,7 @@
     { id: 'nochild', label: 'Bez djeteta', test: function (u) { return !u.children; } },
     { id: 'new', label: 'Novi (7 d)', test: function (u) { return Date.now() - ts(u.created_at) < 7 * DAY; } },
     { id: 'premium', label: 'Premium', test: function (u) { return !!(u.premium && u.premium.on); } },
-    { id: 'paid', label: 'Paddle', test: function (u) { return premOf(u).source === 'paddle'; } },
+    { id: 'paid', label: 'Pretplata', test: function (u) { return premOf(u).source === 'stripe'; } },
     { id: 'trial', label: 'Probni rok', test: function (u) { return premOf(u).source === 'trial'; } },
     { id: 'admin', label: 'Administratori', test: function (u) { return u.is_admin; } }
   ];
@@ -505,7 +505,7 @@
   // Oznaka i redoslijed za stupac Premium.
   function premBadge(u) {
     var p = premOf(u), until = p.until ? fmtDate.format(new Date(p.until)) : '';
-    if (p.source === 'paddle') return { rank: 4, cls: 'paddle', label: 'Paddle', text: until ? 'Paddle (otkazano, do ' + until + ')' : 'Paddle' };
+    if (p.source === 'stripe') return { rank: 4, cls: 'paid', label: 'Pretplata', text: until ? 'Pretplata (otkazana, do ' + until + ')' : 'Pretplata' };
     if (p.source === 'admin') return { rank: 3, cls: 'manual', label: until ? 'Admin do ' + until : 'Admin bez roka', text: until ? 'Admin do ' + until : 'Admin bez roka' };
     if (p.source === 'trial') return { rank: 2, cls: 'trial', label: 'Probno do ' + until, text: 'Probni rok do ' + until };
     return { rank: 0, cls: 'free', label: 'Besplatno', text: '' };
@@ -616,7 +616,7 @@
     self: 'Ne možeš obrisati vlastiti račun.',
     not_found: 'Korisnik više ne postoji. Osvježi popis.',
     is_admin: 'Administratora se ne može obrisati. Najprije ga ukloni iz tablice admins.',
-    subscription: 'Korisnik ima Paddle pretplatu koja se još naplaćuje. Najprije je otkaži u Paddleu, pa pokušaj ponovno.',
+    subscription: 'Korisnik ima Stripe pretplatu koja se još naplaćuje. Najprije je otkaži u Stripeu (Subscriptions), pa pokušaj ponovno.',
     storage: 'Fotografije se nisu obrisale, pa ni račun. Pokušaj ponovno.',
     'delete': 'Fotografije su obrisane, ali račun nije. Pokušaj ponovno.'
   };
@@ -634,7 +634,7 @@
       li(u.temps || 0, 'mjerenje temperature', 'mjerenja temperature', 'mjerenja temperature') +
       li(u.photos || 0, 'fotografija', 'fotografije', 'fotografija') +
       '<li>Premium (ručni i probni rok), dijeljenja, poveznice za liječnika i podsjetnici</li>';
-    $('#delPaddle').hidden = premOf(u).source !== 'paddle';
+    $('#delPaid').hidden = premOf(u).source !== 'stripe';
     $('#delConfirmLabel').textContent = u.email ? 'Za potvrdu upiši e-mail korisnika' : 'Za potvrdu upiši riječ „obriši”';
     $('#delConfirm').value = '';
     $('#delConfirm').placeholder = delWord(u);
@@ -697,7 +697,7 @@
     $('#premTrial').hidden = !trialOn;
     if (trialOn) {
       $('#premTrialText').textContent = dot('Traje do ' + fmtDate.format(trialEnd)) + ' Ako ga završiš, korisnik odmah prelazi u besplatnu verziju, ' +
-        'osim ako ima Paddle pretplatu ili ručni Premium. Probni rok se ne može vratiti, Premium mu tada možeš dati samo ručno.';
+        'osim ako ima Stripe pretplatu ili ručni Premium. Probni rok se ne može vratiti, Premium mu tada možeš dati samo ručno.';
     }
     premBusy(false); premError('');
     $('#premDlg').showModal();
@@ -740,7 +740,7 @@
     var lines = [head.join(';')].concat(visibleUsers().map(function (u) {
       return [u.email, u.name, u.provider, d(u.created_at), d(u.last_sign_in_at), d(u.last_activity), u.active_days_30,
         u.children, u.meals, u.reactions, u.meds, u.doses, u.temps, u.photos, u.photo_bytes, u.is_admin ? 'da' : '',
-        { paddle: 'Paddle', admin: 'admin', trial: 'probni rok' }[premOf(u).source] || '', d(premOf(u).until)].map(cell).join(';');
+        { stripe: 'pretplata', admin: 'admin', trial: 'probni rok' }[premOf(u).source] || '', d(premOf(u).until)].map(cell).join(';');
     }));
     var blob = new Blob(['﻿' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
     var a = document.createElement('a');
