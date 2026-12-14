@@ -55,6 +55,12 @@ async function caller(req: Request) {
   return error || !data?.user ? null : data.user;
 }
 
+async function isAdmin(userId: string) {
+  const { data, error } = await db.from('admins').select('user_id').eq('user_id', userId).maybeSingle();
+  if (error) throw error;
+  return !!data;
+}
+
 // Korisnikove pretplate u trenutnom načinu (testni / pravi): najprije ona koja vrijedi.
 const RANK: Record<string, number> = { active: 0, trialing: 0, past_due: 0, paused: 1, unpaid: 2 };
 async function userSubs(userId: string) {
@@ -71,6 +77,9 @@ async function checkout(req: Request) {
   const body = await req.json().catch(() => ({}));
   const priceId = String(body.price || '');
   if (!/^price_[A-Za-z0-9]{1,250}$/.test(priceId)) return reply({ error: 'price' }, 400);
+  // Testni način prima javne testne kartice: tada kupnju smiju samo administratori (public.admins),
+  // inače bi svatko izravnim pozivom ove rute „platio” karticom 4242 i dobio Premium.
+  if (!LIVE && !(await isAdmin(user.id))) return reply({ error: 'test' }, 403);
 
   const subs = await userSubs(user.id);
   if (subs.some((s) => s.status in RANK && RANK[s.status] <= 1)) return reply({ error: 'exists' }, 409);
