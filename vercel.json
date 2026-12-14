@@ -2,7 +2,13 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "buildCommand": "",
   "outputDirectory": ".",
+  "redirects": [
+    { "source": "/uvjeti.html", "destination": "/uvjeti", "permanent": true },
+    { "source": "/privatnost.html", "destination": "/privatnost", "permanent": true },
+    { "source": "/povrat.html", "destination": "/povrat", "permanent": true }
+  ],
   "rewrites": [
+    { "source": "/en", "destination": "/index.html" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/izvjestaj", "destination": "/izvjestaj.html" },
     { "source": "/uvjeti", "destination": "/uvjeti.html" },
@@ -13,6 +19,11 @@
     { "source": "/refunds", "destination": "/povrat.html" }
   ],
   "headers": [
+    {
+      "source": "/(.*)",
+      "has": [{ "type": "host", "value": { "suf": ".vercel.app" } }],
+      "headers": [{ "key": "X-Robots-Tag", "value": "noindex" }]
+    },
     {
       "source": "/admin",
       "headers": [{ "key": "X-Robots-Tag", "value": "noindex, nofollow" }]

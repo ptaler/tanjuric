@@ -15,11 +15,19 @@
   document.querySelectorAll('[data-l]').forEach(function (el) {
     el.hidden = el.getAttribute('data-l') !== lang;
   });
+  // poveznice s data-page vode na stranicu na jeziku sučelja (/uvjeti ili /terms…)
+  if (window.I18N && I18N.url) {
+    document.querySelectorAll('[data-page]').forEach(function (el) {
+      if (el.tagName === 'A') el.href = I18N.url(el.getAttribute('data-page'));
+    });
+  }
+  // prebacivanje jezika: ista stranica na adresi drugog jezika (i18n.js pamti izbor)
   var link = document.getElementById('langLink');
   if (link) {
     var other = lang === 'hr' ? 'en' : 'hr';
+    var page = document.body.getAttribute('data-page');
     link.textContent = other === 'en' ? 'English' : 'Hrvatski';
     link.setAttribute('lang', other);
-    link.href = '?lang=' + other;
+    link.href = (page && window.I18N && I18N.url && I18N.url(page, other)) || '?lang=' + other;
   }
 })();
