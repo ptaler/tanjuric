@@ -535,8 +535,8 @@ window.I18N.add('en', {
   'Igra se, bolje je volje.': 'Playing, in better spirits.',
 
   // ---------- index.html (statični tekst) ----------
-  'Tanjurić - dnevnik prehrane': 'Tanjurić - food and health diary',
-  'Dnevnik prehrane po obrocima za roditelje djece s alergijama i problemima s prehranom.': 'A diary of meals, reactions, medicine and temperature for parents of children with allergies and food sensitivities.',
+  'Tanjurić – dnevnik prehrane, alergija i terapija za djecu': 'Tanjurić – food, allergy and medication diary for children',
+  'Besplatni dnevnik za roditelje djece s alergijama na hranu: obroci, reakcije, lijekovi i temperatura na jednom mjestu, s izvještajem za pedijatra.': 'A free diary for parents of children with food allergies: meals, reactions, medication and temperature in one place, with a report for your paediatrician.',
   'Glavna': 'Main',
   'Prijava': 'Sign in',
   'Za roditelje djece s alergijama': 'For parents of children with allergies',

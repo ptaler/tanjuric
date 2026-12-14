@@ -911,8 +911,8 @@
         (p === 'year' ? ICON.star : '') + esc(tx(PLAN_LABEL[p])) + (p === 'year' ? '<span class="sub-save">' + tx('uštedi 25 %') + '</span>' : '') + '</button>';
     }).join('') + '</div>' +
       '<span class="hint">' + tx(billing.busy ? 'Otvaram plaćanje…' : 'Plaćanje, račune i PDV vodi Stripe (Link), naš ovlašteni prodavač. Pretplatu možeš otkazati kad god želiš.') + '</span>' +
-      '<span class="hint sub-legal"><a href="uvjeti.html" target="_blank" rel="noopener">' + tx('Uvjeti korištenja') + '</a> · ' +
-      '<a href="povrat.html" target="_blank" rel="noopener">' + tx('Povrat novca u 14 dana') + '</a></span>';
+      '<span class="hint sub-legal"><a href="' + I18N.url('terms') + '" target="_blank" rel="noopener">' + tx('Uvjeti korištenja') + '</a> · ' +
+      '<a href="' + I18N.url('refunds') + '" target="_blank" rel="noopener">' + tx('Povrat novca u 14 dana') + '</a></span>';
   }
   function renderSubCard() {
     var el = $('#subCard'); if (!el) return;
@@ -3662,6 +3662,7 @@
         try { localStorage.setItem(STORE_KEY + '.imported', '1'); } catch (e) { /* ignore */ }
         ui.legacy = null; renderDemoBanner(); break;
       case 'set-lang': I18N.setLang(v); break;
+      case 'lang-hint-close': I18N.setLang('hr'); $('#lpLangHint').hidden = true; break;
       case 'sign-in': signIn(); break;
       case 'sign-out': signOut(); break;
       case 'sub-checkout': startCheckout(v || 'year'); break;
@@ -3867,6 +3868,8 @@
     ['#langSwitchLp', '#langSwitchApp'].forEach(function (s) { var el = $(s); if (el) el.innerHTML = html; });
   }
   renderLangSwitch();
+  // Posjetitelju koji vjerojatno ne čita hrvatski ponudi englesku stranicu (i18n.js, I18N.suggest).
+  if (I18N.suggest === 'en' && $('#lpLangHint')) $('#lpLangHint').hidden = false;
   // Googleov gumb na našoj stranici (google-signin.js); dok se ne učita, ili ako se ne učita,
   // vrijede naši gumbi sa starim preusmjeravanjem preko Supabasea.
   var gsiOn = false;

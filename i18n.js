@@ -2,11 +2,18 @@
 // t('Spremi') vraća 'Save' kad je jezik engleski, a izvorni tekst kad je hrvatski
 // ili kad prijevod nedostaje. Prijevodi su u lang/<jezik>.js (I18N.add).
 //
+// Svaki jezik ima svoju adresu (zbog tražilica): / i /en, /uvjeti i /terms, /privatnost i
+// /privacy, /povrat i /refunds (PAGES). middleware.js za engleske adrese poslužuje istu
+// datoteku s engleskim <head>-om (lang, naslov, canonical).
+//
 // Redoslijed odabira jezika:
 //   1. ?lang=hr|en u adresi (sprema se kao izbor korisnika)
-//   2. izbor korisnika (prekidač HR / EN), localStorage
-//   3. kolačić tanjuric_geo koji postavlja middleware.js prema zemlji IP adrese
-//   4. jezik preglednika
+//   2. jezik adrese (/en, /terms… ili /uvjeti…; sprema se kao izbor korisnika); / nema jezik
+//   3. izbor korisnika (prekidač HR / EN), localStorage
+//   4. prijavljeni korisnik bez izbora: kolačić tanjuric_geo (middleware.js, prema zemlji IP
+//      adrese), pa jezik preglednika
+//   5. hrvatski. Neprijavljeni posjetitelj (i tražilica) na / tako uvijek dobije hrvatsku
+//      stranicu; ako je vjerojatno ne razumije, aplikacija mu ponudi /en (I18N.suggest).
 (function () {
   'use strict';
 
@@ -44,7 +51,44 @@
     return list[0] ? 'en' : 'hr';
   }
 
-  var lang = fromQuery() || storedChoice() || valid(readCookie(GEO_COOKIE)) || fromBrowser();
+  // Stranice s adresom po jeziku, istim redom kao LANGS.
+  var PAGES = {
+    home: ['/', '/en'],
+    terms: ['/uvjeti', '/terms'],
+    privacy: ['/privatnost', '/privacy'],
+    refunds: ['/povrat', '/refunds']
+  };
+  function normPath(p) {
+    p = String(p || '/').replace(/\.html$/, '').replace(/\/+$/, '') || '/';
+    return p === '/index' ? '/' : p;
+  }
+  function pageOf(path) {
+    path = normPath(path);
+    for (var k in PAGES) {
+      var i = PAGES[k].indexOf(path);
+      if (i >= 0) return { page: k, lang: LANGS[i] };
+    }
+    return null;
+  }
+  function fromPath() {
+    var p = pageOf(location.pathname);
+    var l = p && !(p.page === 'home' && p.lang === 'hr') ? p.lang : '';
+    if (l) saveChoice(l);
+    return l;
+  }
+  // Ima li preglednik spremljenu Supabase prijavu (ključ sb-<projekt>-auth-token).
+  function hasSession() {
+    try {
+      for (var i = 0; i < localStorage.length; i++) if (/^sb-.+-auth-token$/.test(localStorage.key(i) || '')) return true;
+    } catch (e) { /* ignore */ }
+    return false;
+  }
+
+  var chosen = fromQuery() || fromPath() || storedChoice();
+  var auto = valid(readCookie(GEO_COOKIE)) || fromBrowser();
+  var lang = chosen || (hasSession() ? auto : 'hr');
+  // Posjetitelju bez izbora koji vjerojatno ne čita hrvatski ponudi englesku stranicu.
+  var suggest = !chosen && lang === 'hr' && auto === 'en' ? 'en' : '';
   var dicts = { hr: {} , en: {} };
   var missing = {};
 
@@ -116,9 +160,14 @@
   // data-i18n-html: cijeli innerHTML je ključ (za tekst s <em>, <b>, <a>).
   // data-i18n-attr="placeholder aria-label": prevode se navedeni atributi.
   function normWs(s) { return s.replace(/\s+/g, ' ').trim(); }
+  // data-page="terms": href poveznice vodi na tu stranicu na jeziku sučelja (u HTML-u je hrvatska).
   function apply(root) {
     root = root || document;
     if (lang === 'hr') return;
+    root.querySelectorAll('[data-page]').forEach(function (el) {
+      var u = url(el.getAttribute('data-page'));
+      if (u) el.setAttribute('href', u);
+    });
     root.querySelectorAll('[data-i18n]').forEach(function (el) {
       el.childNodes.forEach(function (n) {
         if (n.nodeType !== 3 || !n.nodeValue.trim()) return;
@@ -136,10 +185,20 @@
     });
   }
 
+  // Adresa stranice (ključ iz PAGES) na jeziku l (zadano: jezik sučelja).
+  function url(page, l) {
+    var list = PAGES[page];
+    return list ? list[LANGS.indexOf(valid(l) || lang)] : '';
+  }
+
+  // Izbor jezika; na stranici s adresom po jeziku prelazi na adresu tog jezika.
   function setLang(l) {
     l = valid(l); if (!l) return;
     saveChoice(l);
-    if (l !== lang) location.reload();
+    var p = pageOf(location.pathname);
+    var target = p ? url(p.page, l) : '';
+    if (target && target !== normPath(location.pathname)) location.href = target + location.search + location.hash;
+    else if (l !== lang) location.reload();
   }
 
   document.documentElement.lang = lang;
@@ -151,7 +210,7 @@
     add: function (l, map) { dicts[l] = Object.assign(dicts[l] || {}, map); },
     t: t, t0: t0, tp: tp,
     dayName: dayName, fullDate: fullDate, shortDate: shortDate, fmtNum: fmtNum,
-    apply: apply, setLang: setLang,
+    apply: apply, setLang: setLang, url: url, suggest: suggest,
     missing: function () { return Object.keys(missing); }   // za provjeru prijevoda u konzoli
   };
 })();

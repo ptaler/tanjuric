@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Svaka stranica ima hrvatsku i englesku adresu (i18n.js, PAGES; middleware.js). -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://www.tanjuric.com/</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tanjuric.com/en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/en"/>
+  </url>
+  <url>
+    <loc>https://www.tanjuric.com/en</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tanjuric.com/en"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/en"/>
+  </url>
+  <url>
+    <loc>https://www.tanjuric.com/uvjeti</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/uvjeti"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tanjuric.com/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/terms"/>
+  </url>
+  <url>
+    <loc>https://www.tanjuric.com/terms</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/uvjeti"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tanjuric.com/terms"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/terms"/>
+  </url>
+  <url>
+    <loc>https://www.tanjuric.com/privatnost</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/privatnost"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tanjuric.com/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/privacy"/>
+  </url>
+  <url>
+    <loc>https://www.tanjuric.com/privacy</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/privatnost"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tanjuric.com/privacy"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/privacy"/>
+  </url>
+  <url>
+    <loc>https://www.tanjuric.com/povrat</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/povrat"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tanjuric.com/refunds"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/refunds"/>
+  </url>
+  <url>
+    <loc>https://www.tanjuric.com/refunds</loc>
+    <lastmod>2026-12-14</lastmod>
+    <xhtml:link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/povrat"/>
+    <xhtml:link rel="alternate" hreflang="en" href="https://www.tanjuric.com/refunds"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/refunds"/>
+  </url>
+</urlset>

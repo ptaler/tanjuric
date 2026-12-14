@@ -3,11 +3,48 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title data-i18n>Tanjurić - dnevnik prehrane</title>
-<meta name="description" data-i18n-attr="content" content="Dnevnik prehrane po obrocima za roditelje djece s alergijama i problemima s prehranom.">
+<title data-i18n>Tanjurić – dnevnik prehrane, alergija i terapija za djecu</title>
+<meta name="description" data-i18n-attr="content" content="Besplatni dnevnik za roditelje djece s alergijama na hranu: obroci, reakcije, lijekovi i temperatura na jednom mjestu, s izvještajem za pedijatra.">
+<!-- Adrese po jeziku (i18n.js, PAGES). Za /en middleware.js mijenja lang, naslov, opis, canonical i og:* -->
+<link rel="canonical" href="https://www.tanjuric.com/">
+<link rel="alternate" hreflang="hr" href="https://www.tanjuric.com/">
+<link rel="alternate" hreflang="en" href="https://www.tanjuric.com/en">
+<link rel="alternate" hreflang="x-default" href="https://www.tanjuric.com/en">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Tanjurić">
+<meta property="og:url" content="https://www.tanjuric.com/">
+<meta property="og:title" content="Tanjurić – dnevnik prehrane, alergija i terapija za djecu">
+<meta property="og:description" content="Obroci, reakcije, lijekovi i temperatura na jednom mjestu. Kod liječnika sve imaš pri ruci.">
+<meta property="og:image" content="https://www.tanjuric.com/og-hr.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Tanjurić, dnevnik prehrane, reakcija, terapija i temperature za djecu">
+<meta property="og:locale" content="hr_HR">
+<meta property="og:locale:alternate" content="en_GB">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Tanjurić",
+  "url": "https://www.tanjuric.com/",
+  "description": "Dnevnik za roditelje djece s alergijama na hranu: obroci, reakcije, lijekovi i temperatura na jednom mjestu, s izvještajem za pedijatra.",
+  "applicationCategory": "HealthApplication",
+  "operatingSystem": "Web, Android, iOS",
+  "inLanguage": ["hr", "en"],
+  "image": "https://www.tanjuric.com/og-hr.png",
+  "isAccessibleForFree": true,
+  "publisher": { "@type": "Organization", "name": "Anart Development", "email": "info@tanjuric.com" },
+  "offers": [
+    { "@type": "Offer", "name": "Besplatna verzija", "price": "0", "priceCurrency": "EUR" },
+    { "@type": "Offer", "name": "Tanjurić Premium, mjesečno", "price": "5", "priceCurrency": "EUR" },
+    { "@type": "Offer", "name": "Tanjurić Premium, godišnje", "price": "45", "priceCurrency": "EUR" }
+  ]
+}
+</script>
 <meta name="theme-color" content="#0F766E">
-<link rel="icon" href="favicon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-title" content="Tanjurić">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preload" href="fonts/figtree-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
@@ -426,6 +463,10 @@ body.lb-open{overflow:hidden}
 .lp-nav{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 0;position:relative;z-index:2}
 .lp-nav .btn{min-height:40px;padding:6px 18px}
 .lp-nav-end{display:flex;align-items:center;gap:10px}
+.lp-langhint{background:var(--surface);border-bottom:1px solid var(--line);font-size:14px;position:relative;z-index:3}
+.lp-langhint .lp-wrap{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-top:6px;padding-bottom:6px}
+.lp-langhint a{font-weight:600;color:var(--accent-text)}
+.lp-langhint-x{margin-left:auto;min-width:36px;min-height:36px;border:0;background:none;font-size:22px;line-height:1;color:inherit;cursor:pointer;border-radius:8px}
 /* Prekidač jezika HR / EN */
 .lang-switch{display:inline-flex;border:1px solid var(--line2);border-radius:999px;padding:2px;background:var(--surface)}
 .lang-switch button{border:0;background:transparent;min-width:36px;min-height:32px;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:600;color:var(--muted)}
@@ -678,6 +719,11 @@ body.lb-open{overflow:hidden}
 </head>
 <body>
 <div class="lp" id="authScreen" hidden>
+<div class="lp-langhint" id="lpLangHint" lang="en" hidden><div class="lp-wrap">
+  <span>Tanjurić is also available in English.</span>
+  <a href="/en">English version</a>
+  <button type="button" class="lp-langhint-x" data-action="lang-hint-close" aria-label="Stay on the Croatian page">×</button>
+</div></div>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="gLogo" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></symbol>
   <symbol id="lpLogo" viewBox="0 0 24 24"><g fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="7"/><circle cx="12" cy="13" r="3.5"/><path d="M4 3v5"/><path d="M20 3v5"/></g></symbol>
@@ -1016,7 +1062,7 @@ body.lb-open{overflow:hidden}
   <div class="brand"><span class="brand-name">Tanjurić</span></div>
   <span data-i18n>Pitanja i prijedlozi: <a href="mailto:info@tanjuric.com">info@tanjuric.com</a></span>
   <span data-i18n>Tanjurić pomaže voditi evidenciju i ne zamjenjuje liječničku procjenu.</span>
-  <span class="legal-links"><a href="uvjeti.html" data-i18n>Uvjeti korištenja</a> · <a href="privatnost.html" data-i18n>Privatnost</a> · <a href="povrat.html" data-i18n>Povrat novca</a></span>
+  <span class="legal-links"><a href="/uvjeti" data-page="terms" data-i18n>Uvjeti korištenja</a> · <a href="/privatnost" data-page="privacy" data-i18n>Privatnost</a> · <a href="/povrat" data-page="refunds" data-i18n>Povrat novca</a></span>
 </footer>
 </div>
 <div class="auth-screen" id="loadingScreen" role="status" aria-live="polite"><span class="muted" data-i18n>Učitavanje…</span></div>
@@ -1155,7 +1201,7 @@ body.lb-open{overflow:hidden}
 <footer class="wrap app-foot">
   <span data-i18n>Pitanja, prijedlozi ili nešto ne radi? Piši na <a href="mailto:info@tanjuric.com">info@tanjuric.com</a></span>
   <span data-i18n>Tanjurić pomaže voditi evidenciju i ne zamjenjuje liječničku procjenu.</span>
-  <span class="legal-links"><a href="uvjeti.html" data-i18n>Uvjeti korištenja</a> · <a href="privatnost.html" data-i18n>Privatnost</a> · <a href="povrat.html" data-i18n>Povrat novca</a></span>
+  <span class="legal-links"><a href="/uvjeti" data-page="terms" data-i18n>Uvjeti korištenja</a> · <a href="/privatnost" data-page="privacy" data-i18n>Privatnost</a> · <a href="/povrat" data-page="refunds" data-i18n>Povrat novca</a></span>
   <span id="langSwitchApp"></span>
   <span id="adminLink" hidden><a href="admin.html" data-i18n>Administracija</a></span>
 </footer>
