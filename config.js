@@ -12,10 +12,10 @@ window.TANJURIC_CONFIG = {
   // u tajnama funkcije. prices: Tanjurić Premium, mjesečno 5 € i godišnje 45 €, PDV uključen
   // (tax behavior: inclusive). Iznosi za prikaz su u app.js (PLAN_LABEL). Plan bez ID-ja se ne nudi.
   stripe: {
-    mode: 'test',
+    mode: 'live',
     prices: {
-      month: 'price_1UmI0g0By9yy71Fqpnp2qBBd',
-      year: 'price_1UmI0f0By9yy71Fq5wnNczuX'
+      month: 'price_1UmHF301AqmIOG8ggN5bXfZC',
+      year: 'price_1UmHF301AqmIOG8g0gT2pd5F'
     }
   }
 };
