@@ -181,11 +181,13 @@
       hole = { top: r.top - PAD, left: r.left - PAD, bottom: r.bottom + PAD, right: r.right + PAD };
       // Cilj preblizu rubu ili izvan zaslona: pomakni ga na sredinu. Ako cilj poslije naraste
       // (npr. otvori se dio za simptome), pomakni ga toliko da se vidi i novi dio.
+      // Vodoravno: gumb u redu koji se pomiče postrance (npr. kartice na mobitelu) dovedi u vidno polje.
       var h = r.bottom - r.top, out = r.top < 48 || r.bottom > window.innerHeight - 48;
+      var outX = r.left < 8 || r.right > document.documentElement.clientWidth - 8;
       var behavior = reduceMotion ? 'auto' : 'smooth';
       if (!cur.scrolled) {
         cur.scrolled = true; cur.h = h;
-        if (out) list[0].scrollIntoView({ block: 'center', behavior: behavior });
+        if (out || outX) list[0].scrollIntoView({ block: out ? 'center' : 'nearest', inline: outX ? 'center' : 'nearest', behavior: behavior });
       } else if (Math.abs(h - cur.h) > 4) {
         cur.h = h;
         if (out) list[list.length - 1].scrollIntoView({ block: 'nearest', behavior: behavior });

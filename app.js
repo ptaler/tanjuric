@@ -1320,6 +1320,7 @@
   function childTour() {
     var had = realChildren().length > 0, n = realChildren().length;
     function name() { var c = activeChild(); return c ? c.name : ''; }
+    function hasMeals() { var c = activeChild(); return !!c && data.entries.some(function (x) { return x.childId === c.id; }); }
     return {
       id: 'child', title: tx('Dijete i alergije'), abort: tourAbort,
       steps: [
@@ -1336,27 +1337,34 @@
           text: tx('Upiši ime djeteta i klikni {btn}.', { btn: strong(tx('Dodaj')) }),
           done: function () { return realChildren().length > n; },
           back: function () { return !$('#newChild') && realChildren().length <= n; }, backTo: 'add' },
+        // Kartica s alergijama postoji samo uz popis obroka.
+        tabStep('meals', 'meal', tx('Poznate alergije uređuju se uz obroke. Otvori karticu {btn}.', { btn: strong(tx('Obroci')) })),
         { id: 'sheet', skip: function () { return !mqSheet.matches; },
           target: '[data-fk="sheet-allergyCard"]', focus: true,
           text: tx('Poznate alergije djeteta nalaze se pod {btn}. Otvori ih.', { btn: strong(tx('Alergije')) }),
-          done: function () { return ui.sheet === 'allergyCard'; } },
+          done: function () { return ui.sheet === 'allergyCard'; },
+          back: function () { return ui.tab !== 'meals'; }, backTo: 'tab' },
         { id: 'edit', skip: function () { return ui.editingAllergies; },
           target: '[data-fk="edit-allergies"]', focus: true,
           text: tx('Klikni {btn} da označiš alergene na koje dijete reagira.', { btn: strong(tx('Uredi')) }),
           done: function () { return ui.editingAllergies; },
-          back: function () { return mqSheet.matches && ui.sheet !== 'allergyCard'; }, backTo: 'sheet' },
+          back: function () { return ui.tab !== 'meals' || (mqSheet.matches && ui.sheet !== 'allergyCard'); },
+          backTo: function () { return ui.tab !== 'meals' ? 'tab' : 'sheet'; } },
         { id: 'known', target: '#allergyCard',
           text: function () {
             return tx('Označi sve alergene na koje {name} reagira, pa klikni {btn}. Ako ih još ne znaš, samo klikni {btn}.', { name: strong(name()), btn: strong(tx('Gotovo')) });
           },
           done: function () { return !ui.editingAllergies; },
-          back: function () { return mqSheet.matches && ui.sheet !== 'allergyCard'; }, backTo: 'sheet' },
+          back: function () { return ui.tab !== 'meals' || (mqSheet.matches && ui.sheet !== 'allergyCard'); },
+          backTo: function () { return ui.tab !== 'meals' ? 'tab' : 'sheet'; } },
         { id: 'end', enter: function () { closeSheet(false); },
           target: function () { return $('#knownLine'); },
           text: function () {
-            return tx('Gotovo! Označeni alergeni bit će istaknuti u svakom obroku, a pri upisu obroka s njima dobit ćeš upozorenje. Sljedeći korak: upiši prvi obrok za {name}.', { name: strong(name()) });
+            return hasMeals()
+              ? tx('Gotovo! Označeni alergeni bit će istaknuti u svakom obroku, a pri upisu obroka s njima dobit ćeš upozorenje. Sljedeći korak: upiši obrok za {name}.', { name: strong(name()) })
+              : tx('Gotovo! Označeni alergeni bit će istaknuti u svakom obroku, a pri upisu obroka s njima dobit ćeš upozorenje. Sljedeći korak: upiši prvi obrok za {name}.', { name: strong(name()) });
           },
-          next: true, nextLabel: tx('Upiši prvi obrok') }
+          next: true, nextLabel: function () { return tx(hasMeals() ? 'Upiši obrok' : 'Upiši prvi obrok'); } }
       ],
       onFinish: function () { setTourState({ child: true }); startTour('meal'); }
     };
