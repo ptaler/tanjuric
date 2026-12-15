@@ -1269,7 +1269,7 @@
     }).join('');
     $('#demoBanner').innerHTML = tourBannerHtml() + inviteBannerHtml() + paused + legacy + (hasDemo
       ? '<div class="demo"><span>' + tx('Prikazani su <strong>primjeri</strong> da vidiš kako dnevnik izgleda. Primjeri se ne spremaju na tvoj račun.') + '</span>' +
-        '<button type="button" class="btn-link" data-action="clear-demo">' + tx('Obriši primjere i kreni ispočetka') + '</button></div>'
+        '<button type="button" class="btn btn-primary" data-action="clear-demo">' + tx('Obriši primjere i kreni ispočetka') + '</button></div>'
       : '') + installBannerHtml();
   }
 
