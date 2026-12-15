@@ -456,6 +456,25 @@ body.lb-open{overflow:hidden}
 .sync.error{color:#FECACA;font-weight:700}
 .btn-signout{min-height:36px;padding:6px 14px;border:none;border-left:1px solid rgba(255,255,255,.22);border-radius:0 999px 999px 0;background:transparent;color:#fff;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:7px;margin-left:4px}
 .btn-signout:hover{background:rgba(255,255,255,.14)}
+.account .btn-help{margin-left:auto;border-radius:0}
+.account .btn-help + .btn-signout{margin-left:0}
+
+/* Vođeni vodiči (tour.js): zatamnjenje u četiri dijela oko otvora, prsten i uputa */
+.tour-root{position:fixed;inset:0;z-index:1000;pointer-events:none}
+.tour-shade{position:fixed;background:rgba(10,20,18,.55);pointer-events:auto}
+.tour-ring{position:fixed;border-radius:14px;box-shadow:0 0 0 3px #fff,0 0 0 6px var(--accent);pointer-events:none}
+.tour-pop{position:fixed;width:min(360px,calc(100vw - 24px));background:var(--surface);color:var(--text);border-radius:16px;padding:16px 18px 10px;box-shadow:0 24px 48px -16px rgba(10,20,18,.5);pointer-events:auto}
+.tour-meta{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+.tour-title{font-size:13px;font-weight:700;color:var(--accent-text);text-transform:uppercase;letter-spacing:.04em}
+.tour-count{font-size:13px;color:var(--muted);white-space:nowrap}
+.tour-text{font-size:15px;line-height:1.5}
+.tour-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px}
+.tour-actions .btn-link{margin-left:-10px}
+.tour-actions .btn{min-height:40px}
+.tour-nudge{animation:tour-nudge .35s ease}
+@keyframes tour-nudge{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){.tour-nudge{animation:none}}
+@media print{.tour-root{display:none !important}}
 
 /* Landing (prije prijave) */
 .lp{min-height:100vh;overflow-x:clip}
@@ -657,6 +676,7 @@ body.lb-open{overflow:hidden}
   .account{flex:1 1 auto;min-height:44px}
   .user-name{max-width:none}
   .btn-signout{margin-left:auto;padding:6px 12px}
+  .help-label{display:none}
   .fab{display:flex;position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:10;min-height:56px;padding:0 22px;border-radius:999px;border:none;background:var(--accent);color:#fff;font-weight:700;font-size:16px;align-items:center;gap:8px;box-shadow:0 6px 20px rgba(15,118,110,.35)}
   .form{padding:16px}
   .form-actions .btn{max-width:none}
@@ -1104,6 +1124,10 @@ body.lb-open{overflow:hidden}
             <span class="user-name" id="userName"></span>
             <span class="sync ok" id="syncStatus" role="status" aria-live="polite" data-i18n>Spremljeno</span>
           </div>
+          <button type="button" class="btn-signout btn-help" data-action="tour-menu" aria-label="Vodiči" data-i18n-attr="aria-label">
+            <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.7c0 1.7-2.4 2.3-2.4 3.8"/><path d="M12 17h.01"/></svg>
+            <span class="help-label" data-i18n>Vodiči</span>
+          </button>
           <button type="button" class="btn-signout" data-action="sign-out">
             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>
             <span data-i18n>Odjava</span>
@@ -1231,6 +1255,7 @@ body.lb-open{overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.115.0/dist/umd/supabase.js" defer></script>
 <script src="config.js" defer></script>
 <script src="google-signin.js" defer></script>
+<script src="tour.js" defer></script>
 <script src="app.js" defer></script>
 <!-- Vercel Web Analytics (bez kolačića). Šalje se samo adresa bez upita i #: u njima su
      token pozivnice (?pozivnica=), ID djeteta (?terapije=) i tokeni prijave. -->
