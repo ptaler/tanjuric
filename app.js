@@ -1524,6 +1524,11 @@
     function links() { var c = child(); return c ? (doctorLinks[c.id] || []).length : 0; }
     var n0 = links();
     function linkMade() { return links() > n0; }
+    // Bez ijednog zapisa u odabranom razdoblju gumbi za izradu su isključeni.
+    function empty() {
+      var x = ui.exp, c = child();
+      return !!(x && c && (!x.from || !x.to || x.from > x.to || !exportData(c, x).count));
+    }
     var RUN = { pdf: 'Preuzmi PDF', print: 'Ispiši', csv: 'Preuzmi CSV', link: 'Napravi poveznicu' };
     return {
       id: 'report', title: tx('Izvještaj za liječnika'), abort: tourAbort,
@@ -1546,9 +1551,13 @@
           text: tx('Odaberi što izvještaj sadrži i za koje razdoblje. Ispod piše koliko je zapisa obuhvaćeno.'),
           focus: '#xWhat', next: true,
           back: function () { return !ui.exp || sheetGone('dataCard')(); }, backTo: 'open' },
-        { id: 'run', target: '#exportBox .export-panel > .aside-actions', focus: '#exportBox .export-panel > .aside-actions .btn-primary',
+        { id: 'run', target: '#exportBox .export-panel > .aside-actions',
+          focus: function () { return empty() ? '#xWhat' : '#exportBox .export-panel > .aside-actions .btn-primary'; },
           text: function () {
             var k = ui.exp ? ui.exp.kind : 'pdf';
+            if (empty()) {
+              return tx('Za odabrani sadržaj i razdoblje nema zapisa, pa izvještaj nema što prikazati. Promijeni ih iznad ili klikni {end} i vrati se kad upišeš prve zapise.', { end: strong(tx('Završi')) });
+            }
             return k === 'link'
               ? tx('Klikni {btn}. Poveznicu zatim kopiraj i pošalji liječniku.', { btn: strong(tx(RUN.link)) })
               : tx('Klikni {btn}. Kad je gotovo, klikni {end}.', { btn: strong(tx(RUN[k])), end: strong(tx('Završi')) });

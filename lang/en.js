@@ -804,6 +804,7 @@ window.I18N.add('en', {
   'Odaberi što izvještaj sadrži i za koje razdoblje. Ispod piše koliko je zapisa obuhvaćeno.': 'Choose what the report contains and for which period. Below you see how many records it covers.',
   'Klikni {btn}. Poveznicu zatim kopiraj i pošalji liječniku.': 'Click {btn}. Then copy the link and send it to the doctor.',
   'Klikni {btn}. Kad je gotovo, klikni {end}.': 'Click {btn}. When it is done, click {end}.',
+  'Za odabrani sadržaj i razdoblje nema zapisa, pa izvještaj nema što prikazati. Promijeni ih iznad ili klikni {end} i vrati se kad upišeš prve zapise.': 'There are no records for the selected content and period, so the report has nothing to show. Change them above, or click {end} and come back once you have added your first records.',
   'Poveznica je spremna. Kopiraj je i pošalji liječniku. Ovdje piše do kada vrijedi i je li otvorena, a možeš je i poništiti.': 'The link is ready. Copy it and send it to the doctor. Here you see until when it is valid and whether it has been opened, and you can cancel it.',
   'Dijeljenje dnevnika nalazi se u kartici {btn}. Otvori je.': 'Sharing the diary is in the {btn} card. Open it.',
   'Drugi roditelj može sa svog Google računa voditi isti dnevnik. Klikni {btn}.': 'Another parent can keep the same diary from their own Google account. Click {btn}.',
