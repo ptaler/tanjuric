@@ -1,0 +1,43 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "tanjuric",
+      "runtimeExecutable": "C:\\xampp\\php\\php.exe",
+      "runtimeArgs": [
+        "-S",
+        "0.0.0.0:8080",
+        "-t",
+        ".",
+        ".claude/dev-router.php"
+      ],
+      "port": 8080
+    },
+    {
+      "name": "tanjuric-8082",
+      "runtimeExecutable": "C:\\xampp\\php\\php.exe",
+      "runtimeArgs": [
+        "-S",
+        "0.0.0.0:8082",
+        "-t",
+        ".",
+        ".claude/dev-router.php"
+      ],
+      "port": 8082,
+      "autoPort": false
+    },
+    {
+      "name": "tanjuric-tour-test",
+      "runtimeExecutable": "C:\\xampp\\php\\php.exe",
+      "runtimeArgs": [
+        "-S",
+        "127.0.0.1:8090",
+        "-t",
+        ".",
+        "C:\\Users\\petar\\AppData\\Local\\Temp\\claude\\s\\678445418005\\scratchpad\\tour-router.php"
+      ],
+      "port": 8090,
+      "autoPort": false
+    }
+  ]
+}
