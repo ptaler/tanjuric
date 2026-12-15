@@ -1290,15 +1290,29 @@
   function tourWelcome() {
     return !!(Tour && auth.user && !tourState().seen && !ui.legacy && !ui.invite && !realEntryCount());
   }
+  // Svi vodiči, redom kojim se nude u izborniku „Vodiči”. Novom korisniku traka nudi samo prva dva.
+  var TOURS = [
+    { id: 'child', label: tx('Dijete i alergije'), make: childTour },
+    { id: 'meal', label: tx('Upis obroka'), make: mealTour },
+    { id: 'dose', label: tx('Terapija'), make: doseTour },
+    { id: 'temp', label: tx('Temperatura'), make: tempTour },
+    { id: 'report', label: tx('Izvještaj za liječnika'), make: reportTour },
+    { id: 'share', label: tx('Dijeljenje dnevnika'), make: shareTour }
+  ];
   function tourBannerHtml() {
     if (!Tour || Tour.active() || !(ui.tourMenu || tourWelcome())) return '';
+    var st = tourState();
     var lead = ui.tourMenu
       ? tx('Odaberi vodič. Korak po korak pokazat će ti gdje kliknuti.')
       : tx('Novi si u Tanjuriću? Kratki vodiči pokazat će ti korak po korak kako dodati dijete i upisati prvi obrok.');
+    var list = ui.tourMenu ? TOURS : TOURS.slice(0, 2);
     return '<div class="demo invite-banner" role="region" aria-label="' + tx('Vodiči') + '"><span>' + lead + '</span>' +
-      '<button type="button" class="btn btn-primary" data-action="tour-start" data-val="child" data-fk="tour-child">' + tx('Dijete i alergije') + '</button>' +
-      '<button type="button" class="btn" data-action="tour-start" data-val="meal" data-fk="tour-meal">' + tx('Upis obroka') + '</button>' +
-      '<button type="button" class="btn-link" data-action="tour-dismiss">' + tx(ui.tourMenu ? 'Zatvori' : 'Ne, hvala') + '</button></div>';
+      '<div class="tour-list">' + list.map(function (t, i) {
+        var done = ui.tourMenu && st[t.id];
+        return '<button type="button" class="btn' + (i ? '' : ' btn-primary') + '" data-action="tour-start" data-val="' + t.id + '" data-fk="tour-' + t.id + '">' +
+          (done ? ICON.check : '') + esc(t.label) + (done ? '<span class="sr-only"> (' + tx('završen') + ')</span>' : '') + '</button>';
+      }).join('') +
+      '<button type="button" class="btn-link" data-action="tour-dismiss">' + tx(ui.tourMenu ? 'Zatvori' : 'Ne, hvala') + '</button></div></div>';
   }
   function tourAbort() { return !auth.user || $('#appShell').hidden; }
   function strong(s) { return '<strong>' + esc(s) + '</strong>'; }
@@ -1350,9 +1364,9 @@
 
   function mealTour() {
     var n = realEntryCount();
-    function formGone() { return !ui.form && !ui.picking; }
-    function mealForm() { return !!(ui.form && ui.formKind === 'meal'); }
-    function newLabel() { var l = $('#fab .new-label'); return l ? l.textContent : tx('Novi obrok'); }
+    // Obrazac se može spremiti i gumbom na vrhu, prije koraka „Spremi”: tada vodič ide na kraj.
+    var toEnd = function () { return realEntryCount() > n ? 'end' : 'new'; };
+    function mealForm() { return formOf('meal'); }
     return {
       id: 'meal', title: tx('Upis obroka'), abort: tourAbort,
       steps: [
@@ -1372,21 +1386,21 @@
         { id: 'kind', skip: function () { return !ui.picking; },
           target: '[data-fk="pick-meal"]', focus: true,
           text: tx('Odaberi {btn}.', { btn: strong(tx('Obrok')) }),
-          done: mealForm, back: formGone, backTo: 'new' },
+          done: mealForm, back: formGone, backTo: toEnd },
         { id: 'food', target: function () { var f = $('#fFood'); return f && [f.closest('.field'), $('#fFoodList')]; }, focus: '#fFood',
           text: tx('Upiši što je dijete jelo, po mogućnosti i marku proizvoda. Ranije upisana jela nudit će se dok tipkaš. Zatim klikni {btn}.', { btn: strong(tx('Dalje')) }),
           next: true, canNext: function () { return mealForm() && !!String(ui.form.food || '').trim(); },
-          back: formGone, backTo: 'new' },
+          back: formGone, backTo: toEnd },
         { id: 'allergens', target: function () { var c = $('#fAllergenChips'); return c && c.closest('fieldset'); },
           text: function () {
             var c = activeChild(), known = knownOf(c);
             return tx('Označi alergene koji su bili u obroku.') + (known.length
               ? ' ' + tx('Alergeni na koje dijete reagira označeni su narančasto, a ako ih odabereš, Tanjurić će te upozoriti.') : '');
           },
-          next: true, back: formGone, backTo: 'new' },
+          next: true, back: formGone, backTo: toEnd },
         { id: 'reaction', target: function () { var s = $('#formCard .seg2'); return s && [s.closest('fieldset'), $('#fReactBox')]; },
           text: tx('Ako je nakon obroka bilo reakcije, odaberi {btn} i upiši simptome, jačinu i nakon koliko minuta se pojavila.', { btn: strong(tx('Bila je reakcija')) }),
-          next: true, back: formGone, backTo: 'new' },
+          next: true, back: formGone, backTo: toEnd },
         { id: 'save', target: '#formCard .form-actions [data-action="save"]', focus: true,
           text: tx('Na kraju klikni {btn}. Isti gumb nalazi se i na vrhu obrasca.', { btn: strong(tx('Spremi obrok')) }),
           done: function () { return realEntryCount() > n; },
@@ -1399,16 +1413,200 @@
     };
   }
 
+  // ---- zajednički koraci ----
+  function realCount(list) { return list.filter(function (x) { return !x.demo; }).length; }
+  function formOf(kind) { return !!(ui.form && ui.formKind === kind); }
+  function formGone() { return !ui.form && !ui.picking; }
+  function newLabel() { var l = $('#fab .new-label'); return l ? l.textContent : tx('Novi obrok'); }
+  // Upisi idu samo vlastitom djetetu: upis za primjer (Lana, Marko) pretvorio bi ga u pravo dijete na računu.
+  function pickStep() {
+    return { id: 'pick', skip: function () { var c = activeChild(); return !c || !c.demo; },
+      target: function () { var c = realChildren()[0]; return c && $('[data-fk="child-' + c.id + '"]'); }, focus: true,
+      text: function () { return tx('Ovdje biraš dijete. Odaberi {name}.', { name: strong((realChildren()[0] || {}).name || '') }); },
+      done: function () { var c = activeChild(); return c && !c.demo; } };
+  }
+  function tabStep(tab, kind, text) {
+    return { id: 'tab', skip: function () { return ui.tab === tab || formOf(kind); },
+      target: '[data-fk="tab-' + tab + '"]', focus: true, text: text,
+      done: function () { return ui.tab === tab; } };
+  }
+  function newStep(kind) {
+    return { id: 'new', skip: function () { return formOf(kind); },
+      // na mobitelu plutajući gumb, na računalu gumb u zaglavlju; vodič uzima onaj koji se vidi
+      target: function () { return [$('#fab'), $('#newBtn')]; }, focus: true,
+      text: function () { return tx('Klikni {btn}.', { btn: strong(newLabel()) }); },
+      done: function () { return ui.picking || formOf(kind); } };
+  }
+  function saveStep(label, count) {
+    var n = count();
+    return { id: 'save', target: '#formCard .form-actions [data-action="save"]', focus: true,
+      text: tx('Klikni {btn}.', { btn: strong(label) }),
+      done: function () { return count() > n; },
+      back: function () { return formGone() && count() <= n; }, backTo: 'new' };
+  }
+  // Na mobitelu je kartica iz bočnog stupca u donjem panelu; ovaj korak ga otvara.
+  function sheetStep(card, label, text) {
+    return { id: 'sheet', skip: function () { return !mqSheet.matches || ui.sheet === card; },
+      target: '[data-fk="sheet-' + card + '"]', focus: true,
+      text: tx(text, { btn: strong(label) }),
+      done: function () { return ui.sheet === card; } };
+  }
+  function sheetGone(card) { return function () { return mqSheet.matches && ui.sheet !== card; }; }
+
+  function doseTour() {
+    var count = function () { return realCount(data.doses); };
+    var n = count(), toEnd = function () { return count() > n ? 'end' : 'new'; };
+    function f() { return ui.form || {}; }
+    return {
+      id: 'dose', title: tx('Terapija'), abort: tourAbort,
+      steps: [
+        pickStep(),
+        tabStep('doses', 'dose', tx('Lijekovi i terapije nalaze se pod karticom {btn}. Otvori je.', { btn: strong(tx('Terapije')) })),
+        newStep('dose'),
+        { id: 'med', target: function () { var c = $('#formCard [data-action="f-med"]'); return c && [c.closest('fieldset'), $('#fNewMed')]; },
+          text: function () {
+            return childMeds(activeChild()).length
+              ? tx('Odaberi lijek iz popisa. Ako ga daješ prvi put, klikni {btn} i upiši naziv i jedinicu.', { btn: strong(tx('Novi lijek')) })
+              : tx('Popis lijekova je još prazan. Upiši naziv lijeka i odaberi jedinicu (ml, mg, kapi…). Lijek će se spremiti u popis, pa ga idući put samo odabereš.');
+          },
+          focus: function () { return f().medId === '__new' ? '#fNewMedName' : '#formCard [data-action="f-med"][aria-pressed="true"]'; },
+          next: true, canNext: function () { return formOf('dose') && (f().medId !== '__new' || !!String(f().newMedName || '').trim()); },
+          back: formGone, backTo: toEnd },
+        { id: 'dose', target: function () { var d = $('#fDose'); return d && [d.closest('.field'), $('#fDoseInfo')]; }, focus: '#fDose',
+          text: tx('Upiši dozu. Ako je lijek već davan, ispod će pisati kad je dana prethodna doza, a ako je razmak prekratak, Tanjurić će te upozoriti.'),
+          next: true, canNext: function () { return formOf('dose') && parseNum(f().dose) > 0; },
+          back: formGone, backTo: toEnd },
+        saveStep(tx('Spremi terapiju'), count),
+        { id: 'end',
+          target: function () { return mqSheet.matches ? $('[data-fk="sheet-medCard"]') : $('#medCard'); },
+          text: function () {
+            return tx('Terapija je u dnevniku. U popisu lijekova ({btn}) lijeku možeš upisati uobičajenu dozu, najmanji razmak između doza i raspored davanja.', { btn: strong(tx('Lijekovi')) });
+          },
+          next: true, nextLabel: tx('Završi') }
+      ],
+      onFinish: function () { setTourState({ dose: true }); }
+    };
+  }
+
+  function tempTour() {
+    var count = function () { return realCount(data.temps); };
+    var n = count(), toEnd = function () { return count() > n ? 'end' : 'new'; };
+    function val() { return parseNum((ui.form || {}).value); }
+    return {
+      id: 'temp', title: tx('Temperatura'), abort: tourAbort,
+      steps: [
+        pickStep(),
+        tabStep('temps', 'temp', tx('Mjerenja su pod karticom {btn}. Otvori je.', { btn: strong(tx('Temperatura')) })),
+        newStep('temp'),
+        { id: 'value', target: function () { var t = $('#fTemp'); return t && t.closest('.field'); }, focus: '#fTemp',
+          text: tx('Upiši izmjerenu temperaturu, npr. 38,2. Uz vrijednost će pisati je li povišena.'),
+          next: true, canNext: function () { return formOf('temp') && val() >= 34 && val() <= 43; },
+          back: formGone, backTo: toEnd },
+        { id: 'method', target: function () { var c = $('#formCard [data-action="f-method"]'); return c && c.closest('fieldset'); },
+          text: tx('Odaberi gdje je izmjereno. Tanjurić pamti zadnji odabir.'),
+          next: true, back: formGone, backTo: toEnd },
+        { id: 'ap', target: '#formCard .ap-box',
+          text: tx('Ako je dijete dobilo lijek za snižavanje temperature, odaberi ga i upiši dozu. Doza se upisuje i u Terapije, pa se vidi kad je dana.'),
+          next: true, back: formGone, backTo: toEnd },
+        saveStep(tx('Spremi mjerenje'), count),
+        { id: 'end', target: '#list .entry',
+          text: function () {
+            return tx('Mjerenje je u dnevniku. U kartici {btn} vidiš zadnje mjerenje, najvišu temperaturu u zadnja 24 sata i krivulju za zadnja tri dana.', { btn: strong(tx('Pregled')) });
+          },
+          next: true, nextLabel: tx('Završi') }
+      ],
+      onFinish: function () { setTourState({ temp: true }); }
+    };
+  }
+
+  function reportTour() {
+    var child = function () { return activeChild(); };
+    function links() { var c = child(); return c ? (doctorLinks[c.id] || []).length : 0; }
+    var n0 = links();
+    function linkMade() { return links() > n0; }
+    var RUN = { pdf: 'Preuzmi PDF', print: 'Ispiši', csv: 'Preuzmi CSV', link: 'Napravi poveznicu' };
+    return {
+      id: 'report', title: tx('Izvještaj za liječnika'), abort: tourAbort,
+      steps: [
+        pickStep(),
+        sheetStep('dataCard', tx('Podaci'), 'Izvještaj za liječnika izrađuje se u kartici {btn}. Otvori je.'),
+        { id: 'open', skip: function () { return !!ui.exp; },
+          target: '#exportBox .aside-actions', focus: '#exportBox .aside-actions .btn',
+          text: function () {
+            if (exportLocked(child())) {
+              return tx('Bez Premiuma izvještaj možeš izvesti kao {csv}: tablicu sa svim zapisima koja se otvara u Excelu. PDF, ispis i poveznica za liječnika dio su Premiuma.', { csv: strong(tx('Izvezi CSV')) });
+            }
+            return tx('Odaberi oblik izvještaja: {pdf} za spremanje na uređaj, {print} ili {link}, koju liječnik otvara bez prijave.', {
+              pdf: strong(tx('Izvezi PDF')), print: strong(tx('Ispiši')), link: strong(tx('Poveznica za liječnika')) });
+          },
+          done: function () { return !!ui.exp; },
+          back: sheetGone('dataCard'), backTo: 'sheet' },
+        { id: 'filters',
+          target: function () { var w = $('#xWhat'), p = $('[data-fk^="exp-preset-"]'); return w && [w.closest('.field'), p && p.closest('fieldset'), $('#exportBox .export-count')]; },
+          text: tx('Odaberi što izvještaj sadrži i za koje razdoblje. Ispod piše koliko je zapisa obuhvaćeno.'),
+          focus: '#xWhat', next: true,
+          back: function () { return !ui.exp || sheetGone('dataCard')(); }, backTo: 'open' },
+        { id: 'run', target: '#exportBox .export-panel > .aside-actions', focus: '#exportBox .export-panel > .aside-actions .btn-primary',
+          text: function () {
+            var k = ui.exp ? ui.exp.kind : 'pdf';
+            return k === 'link'
+              ? tx('Klikni {btn}. Poveznicu zatim kopiraj i pošalji liječniku.', { btn: strong(tx(RUN.link)) })
+              : tx('Klikni {btn}. Kad je gotovo, klikni {end}.', { btn: strong(tx(RUN[k])), end: strong(tx('Završi')) });
+          },
+          next: true, nextLabel: tx('Završi'), done: linkMade,
+          back: function () { return (!ui.exp && !linkMade()) || sheetGone('dataCard')(); }, backTo: 'open' },
+        { id: 'link', skip: function () { return !linkMade(); }, target: '#doctorBox', focus: '#doctorBox .btn-primary',
+          text: tx('Poveznica je spremna. Kopiraj je i pošalji liječniku. Ovdje piše do kada vrijedi i je li otvorena, a možeš je i poništiti.'),
+          next: true, nextLabel: tx('Završi') }
+      ],
+      onFinish: function () { setTourState({ report: true }); }
+    };
+  }
+
+  function shareTour() {
+    var child = function () { return activeChild(); };
+    function canInvite() { var c = child(); return !!(c && isMine(c) && hasPremium()); }
+    function inv() { var c = child(); return c && invites[c.id]; }
+    return {
+      id: 'share', title: tx('Dijeljenje dnevnika'), abort: tourAbort,
+      steps: [
+        pickStep(),
+        sheetStep('shareCard', tx('Dijeljenje'), 'Dijeljenje dnevnika nalazi se u kartici {btn}. Otvori je.'),
+        { id: 'invite', skip: function () { return !canInvite() || !!inv(); },
+          target: '[data-fk="share-create"]', focus: true,
+          text: function () {
+            var b = $('[data-fk="share-create"]');
+            return tx('Drugi roditelj može sa svog Google računa voditi isti dnevnik. Klikni {btn}.', { btn: strong(b ? b.textContent : tx('Pozovi drugog roditelja')) });
+          },
+          done: function () { return !!inv(); },
+          back: sheetGone('shareCard'), backTo: 'sheet' },
+        { id: 'link', skip: function () { return !canInvite(); }, target: '.share-invite', focus: '[data-fk="share-copy"]',
+          text: tx('Kopiraj poveznicu i pošalji je drugom roditelju, npr. porukom. Kad je otvori i prijavi se, oboje ćete vidjeti i upisivati iste zapise. Poveznicu može iskoristiti jedna osoba.'),
+          next: true, nextLabel: tx('Završi') },
+        { id: 'info', skip: canInvite, target: '#shareCard',
+          text: function () {
+            return isMine(child())
+              ? tx('Dijeljenje dnevnika dio je Premiuma. Kad ga uključiš, ovdje ćeš moći pozvati drugog roditelja.')
+              : tx('Ovaj dnevnik s tobom dijeli drugi roditelj. Ovdje vidiš tko sve ima pristup.');
+          },
+          next: true, nextLabel: tx('Završi') }
+      ],
+      onFinish: function () { setTourState({ share: true }); }
+    };
+  }
+
   function startTour(id) {
     if (!Tour || !auth.user) return;
+    var def = TOURS.filter(function (t) { return t.id === id; })[0];
+    if (!def) return;
     ui.tourMenu = false;
     setTourState({ seen: true });
     if (ui.form || ui.picking) closeForm();
-    // Obrok se upisuje za vlastito dijete; bez njega vodič počinje dodavanjem djeteta.
-    if (id === 'meal' && !realChildren().length) id = 'child';
+    // Svi ostali vodiči rade s vlastitim djetetom; bez njega vodič počinje dodavanjem djeteta.
+    if (id !== 'child' && !realChildren().length) def = TOURS[0];
     if (ui.sheet) closeSheet(false);
     renderDemoBanner();
-    Tour.start(id === 'meal' ? mealTour() : childTour());
+    Tour.start(def.make());
   }
 
   // ---------- dodavanje na početni zaslon ----------

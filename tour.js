@@ -14,10 +14,12 @@
 //   skip()     korak se preskače kad vrati true (provjerava se pri ulasku u korak)
 //   enter()    poziva se pri ulasku u korak (npr. zatvori donji panel)
 //   done()     korak je gotov kad vrati true - vodič ide na sljedeći korak
-//   next       umjesto done: gumb „Dalje”; canNext() ga omogućuje
+//   next       gumb „Dalje”; canNext() ga omogućuje (uz njega done() i dalje vodi naprijed)
 //   nextLabel  natpis gumba „Dalje”
 //   back()     korisnik se vratio (npr. zatvorio obrazac): vodič ide na korak backTo
-//   focus      selektor polja koje dobiva fokus pri ulasku u korak, ili true za sam cilj
+//              (id koraka ili funkcija koja ga vraća)
+//   focus      selektor ili element koji dobiva fokus pri ulasku u korak, true za sam cilj,
+//              ili funkcija koja vraća jedno od toga
 (function () {
   'use strict';
 
@@ -164,12 +166,12 @@
     var tour = cur.tour, s = step();
     if (call(tour.abort, false)) { stop('abort'); return; }
     if (call(s.back, false)) {
-      var to = Math.max(0, indexOf(s.backTo));
+      var to = Math.max(0, indexOf(call(s.backTo, '')));
       while (cur.hist.length && cur.hist[cur.hist.length - 1] >= to) cur.hist.pop();
       go(to);
       return;
     }
-    if (!s.next && call(s.done, false)) { go(cur.i + 1); return; }
+    if (call(s.done, false)) { go(cur.i + 1); return; }
     if (s.next) dom.next.disabled = !call(s.canNext, true);
     renderText();
 
@@ -190,7 +192,8 @@
       }
       if (!cur.focused) {
         cur.focused = true;
-        var f = s.focus === true ? list[0] : s.focus ? document.querySelector(s.focus) : null;
+        var fs = typeof s.focus === 'function' ? call(s.focus, null) : s.focus;
+        var f = fs === true ? list[0] : typeof fs === 'string' ? document.querySelector(fs) : fs || null;
         if (f) f.focus({ preventScroll: true });
         else if (s.next) dom.next.focus({ preventScroll: true });
       }
