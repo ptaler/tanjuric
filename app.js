@@ -1238,6 +1238,13 @@
     } else {
       html += '<button type="button" class="dashed" data-action="add-child-start" data-fk="add-child"' + (ui.childLimit ? ' aria-expanded="true"' : '') + '>' +
         (canAddChild() ? ICON.plus : ICON.star) + tx('Dodaj dijete') + '</button>';
+      var ch = activeChild();
+      if (ch) {   // brisanje (vlasnik) ili uklanjanje sa svog računa (član); potvrda je odmah ispod trake (#childDelete)
+        html += '<button type="button" class="dashed del-child" data-action="child-ask-delete" data-fk="child-del-ask" aria-expanded="' +
+          (ui.confirmChildDeleteId === ch.id) + '" aria-controls="childDelete">' +
+          (isMine(ch) ? ICON.trash + esc(tx('Obriši dijete {name}', { name: ch.name }))
+            : ICON.x + esc(tx('Ukloni dijete {name}', { name: ch.name }))) + '</button>';
+      }
       if (ui.childLimit && !canAddChild()) html += premiumHint(tx('Besplatna verzija uključuje jedno dijete. Za više djece potreban je Premium.'));
     }
     $('#childBar').innerHTML = (data.children.length ? '<span class="muted" style="font-size:13px;margin-right:4px">' + tx('Dijete:') + '</span>' : '') + html;
@@ -2398,25 +2405,18 @@
   }
 
   function renderChildDelete(child) {
+    // Gumb za brisanje je u zaglavlju, uz „Dodaj dijete” (renderChildren); ovdje je samo potvrda.
     var el = $('#childDelete');
-    if (!child) { el.innerHTML = ''; return; }
+    if (!child || ui.confirmChildDeleteId !== child.id) { el.innerHTML = ''; return; }
     if (!isMine(child)) {   // član: ukloni dijete sa svog računa (zapisi ostaju vlasniku)
       var owner = personName(shares[child.id] && shares[child.id].owner);
-      el.innerHTML = ui.confirmChildDeleteId !== child.id
-        ? '<button type="button" class="btn-link" data-action="child-ask-delete" data-fk="child-del-ask">' + ICON.x +
-          esc(tx('Ukloni dijete {name} sa svog računa', { name: child.name })) + '</button>'
-        : '<div class="confirm-box" role="group" aria-labelledby="childDelTitle">' +
+      el.innerHTML = '<div class="confirm-box" role="group" aria-labelledby="childDelTitle">' +
           '<strong id="childDelTitle">' + esc(tx('Ukloniti dijete {name} sa svog računa?', { name: child.name })) + '</strong>' +
           '<span>' + esc(tx('Više nećeš vidjeti zapise za dijete {name}. Ništa se ne briše: zapisi ostaju na računu vlasnika ({owner}). Za ponovni pristup trebat ćeš novu pozivnicu.', { name: child.name, owner: owner })) + '</span>' +
           (ui.shareErr ? '<span class="alert-err" role="alert">' + esc(ui.shareErr) + '</span>' : '') +
           '<div class="aside-actions"><button type="button" class="btn" data-action="child-delete-cancel" data-fk="child-del-cancel">' + tx('Odustani') + '</button>' +
           '<button type="button" class="btn btn-danger" data-action="share-leave" data-id="' + esc(child.id) + '" data-fk="child-del-do"' +
           (ui.shareBusy ? ' disabled' : '') + '>' + tx('Ukloni') + '</button></div></div>';
-      return;
-    }
-    if (ui.confirmChildDeleteId !== child.id) {
-      el.innerHTML = '<button type="button" class="btn-link" data-action="child-ask-delete" data-fk="child-del-ask">' + ICON.trash +
-        esc(tx('Obriši dijete {name}', { name: child.name })) + '</button>';
       return;
     }
     var counts = [
@@ -3901,17 +3901,18 @@
         closeForm(); persist(); renderAll(); break;
       case 'add-child-start':
         if (!canAddChild()) { ui.childLimit = !ui.childLimit; renderChildren(); break; }
-        ui.addingChild = true; renderChildren(); $('#newChild').focus(); break;
+        ui.addingChild = true; ui.confirmChildDeleteId = null; renderChildren(); renderAside(); $('#newChild').focus(); break;
       case 'prem-open': openPremium(); break;
       case 'add-child-cancel':
         ui.addingChild = false; renderChildren(); break;
       case 'add-child-confirm': addChild(); break;
       case 'child-ask-delete':
-        ui.confirmChildDeleteId = data.activeChild; renderAside();
-        var cdc = document.querySelector('[data-fk="child-del-cancel"]'); if (cdc) cdc.focus();
+        ui.confirmChildDeleteId = ui.confirmChildDeleteId === data.activeChild ? null : data.activeChild;
+        ui.shareErr = ''; renderChildren(); renderAside();
+        var cdc = ui.confirmChildDeleteId && document.querySelector('[data-fk="child-del-cancel"]'); if (cdc) cdc.focus();
         break;
       case 'child-delete-cancel':
-        ui.confirmChildDeleteId = null; ui.shareErr = ''; renderAside();
+        ui.confirmChildDeleteId = null; ui.shareErr = ''; renderChildren(); renderAside();
         var cda = document.querySelector('[data-fk="child-del-ask"]'); if (cda) cda.focus();
         break;
       case 'child-delete': {
