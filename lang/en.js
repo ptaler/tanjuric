@@ -341,7 +341,7 @@ window.I18N.add('en', {
   'Lijek je uklonjen iz popisa. Već upisane terapije ostaju sačuvane.': 'Medicine removed from the list. Doses already recorded are kept.',
 
   // ---------- brisanje djeteta ----------
-  'Ukloni dijete {name}': 'Remove {name}',
+  'Ukloni dijete {name} sa svog računa': 'Remove {name} from your account',
   'Ukloniti dijete {name} sa svog računa?': 'Remove {name} from your account?',
   'Više nećeš vidjeti zapise za dijete {name}. Ništa se ne briše: zapisi ostaju na računu vlasnika ({owner}). Za ponovni pristup trebat ćeš novu pozivnicu.': 'You will no longer see {name}’s records. Nothing is deleted: the records stay on the owner’s account ({owner}). You’ll need a new invitation to get access again.',
   'Obriši dijete {name}': 'Delete {name}',

@@ -301,10 +301,10 @@ body.lb-open{overflow:hidden}
 .doc-item .input{font-size:13px}
 .doc-item .aside-actions{align-items:center}
 .doc-item .aside-actions .btn-link{flex:0 0 auto}
-.dashed.del-child{color:#B91C1C;border-color:#FECACA}
-.dashed.del-child:hover,.dashed.del-child[aria-expanded="true"]{background:#FEF2F2}
+.child-delete{border-top:1px solid #E6EBE9;margin-top:12px;padding-top:12px}
 .child-delete:empty{display:none}
-.child-delete .confirm-box{display:flex;flex-direction:column;gap:10px;max-width:560px;padding:14px;border-radius:12px;background:#FEF2F2;border:1px solid #FECACA;font-size:14px;color:#7F1D1D}
+.child-delete .btn-link{color:#B91C1C;margin-left:-10px}
+.child-delete .confirm-box{display:flex;flex-direction:column;gap:10px;margin-top:8px;padding:14px;border-radius:12px;background:#FEF2F2;border:1px solid #FECACA;font-size:14px;color:#7F1D1D}
 .child-delete .confirm-box strong{font-size:15px;color:#991B1B}
 .child-delete .confirm-box .aside-actions .btn{min-height:44px}
 .aside-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -1140,7 +1140,6 @@ body.lb-open{overflow:hidden}
   </div>
   <div class="wrap top-sub">
     <div class="child-bar" id="childBar" role="group" aria-label="Odabir djeteta" data-i18n-attr="aria-label"></div>
-    <div class="child-delete" id="childDelete"></div>
     <div class="known-line" id="knownLine"></div>
   </div>
 </header>
@@ -1220,6 +1219,7 @@ body.lb-open{overflow:hidden}
       <div id="exportBox"></div>
       <div class="doc-links" id="doctorBox" hidden></div>
       <p class="foot-note" id="dataNote" data-i18n>Podaci se spremaju na tvoj račun i vidljivi su samo tebi. CSV je tvoja kopija za liječnika ili arhivu.</p>
+      <div class="child-delete" id="childDelete"></div>
     </section>
   </aside>
 </div>
