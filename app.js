@@ -1304,7 +1304,8 @@
     { id: 'dose', label: tx('Terapija'), make: doseTour },
     { id: 'temp', label: tx('Temperatura'), make: tempTour },
     { id: 'report', label: tx('Izvještaj za liječnika'), make: reportTour },
-    { id: 'share', label: tx('Dijeljenje dnevnika'), make: shareTour }
+    { id: 'share', label: tx('Dijeljenje dnevnika'), make: shareTour },
+    { id: 'remind', label: tx('Podsjetnici'), make: remindTour }
   ];
   function tourBannerHtml() {
     if (!Tour || Tour.active() || !(ui.tourMenu || tourWelcome())) return '';
@@ -1616,6 +1617,98 @@
           next: true, nextLabel: tx('Završi') }
       ],
       onFinish: function () { setTourState({ share: true }); }
+    };
+  }
+
+  // Podsjetnici: raspored lijeka (svakodnevno u…) i razmak u kartici Lijekovi, zatim obavijesti
+  // na ovom uređaju u kartici Podsjetnici (Premium, preglednik s obavijestima).
+  function remindTour() {
+    var child = function () { return activeChild(); };
+    function shown(id) { var el = document.getElementById(id); return !!(el && !el.hidden); }
+    function hasMeds() { var c = child(); return !!(c && childMeds(c).length); }
+    function offTab() { return ui.tab !== 'doses'; }
+    var medSheet = sheetStep('medCard', tx('Lijekovi'), 'Raspored davanja upisuje se uz lijek u kartici {btn}. Otvori je.');
+    medSheet.id = 'medSheet';
+    medSheet.back = offTab; medSheet.backTo = 'tab';
+    var remSheet = sheetStep('remindCard', tx('Podsjetnici'), 'Obavijesti se uključuju u kartici {btn}. Otvori je.');
+    remSheet.id = 'remSheet';
+    var remSkip = remSheet.skip;
+    remSheet.skip = function () { return remSkip() || !shown('remindCard'); };
+    // Na mobitelu je još otvorena kartica Lijekovi; zatvori je da se vidi gumb Podsjetnici.
+    remSheet.enter = function () { if (ui.sheet && ui.sheet !== 'remindCard') closeSheet(false); };
+    function medGone() { return offTab() || sheetGone('medCard')(); }
+    return {
+      id: 'remind', title: tx('Podsjetnici'), abort: tourAbort,
+      steps: [
+        pickStep(),
+        tabStep('doses', 'dose', tx('Podsjetnici su vezani uz terapije. Otvori karticu {btn}.', { btn: strong(tx('Terapije')) })),
+        medSheet,
+        { id: 'med', skip: function () { return !!ui.medForm; },
+          target: '#medCard',
+          focus: function () { return $('#medCard [data-action="med-edit"]') || $('[data-fk="med-new"]'); },
+          text: function () {
+            return hasMeds()
+              ? tx('Klikni {edit} kod lijeka koji dijete prima svaki dan u isto vrijeme ili {add} za novi lijek. Ako je raspored već upisan, klikni {next}.', { edit: strong(tx('Uredi')), add: strong(tx('Dodaj')), next: strong(tx('Dalje')) })
+              : tx('Dodaj lijek koji dijete prima: klikni {add}.', { add: strong(tx('Dodaj')) });
+          },
+          next: true, canNext: hasMeds,
+          done: function () { return !!ui.medForm; },
+          back: medGone,
+          backTo: function () { return offTab() ? 'tab' : 'medSheet'; } },
+        { id: 'sched', skip: function () { return !ui.medForm; },
+          target: function () {
+            var s = $('#medForm .med-sched'), iv = $('#mInterval'), nm = $('#mName'), ds = $('#mDose');
+            return s && [ui.medEditingId ? null : nm && nm.closest('.field'), ds && ds.closest('.grid2'), s, iv && iv.closest('.field')].filter(Boolean);
+          },
+          focus: function () { return ui.medEditingId ? '#mTimeNew' : '#mName'; },
+          text: function () {
+            return (ui.medEditingId ? '' : tx('Upiši naziv lijeka.') + ' ') +
+              tx('Pod {daily} upiši vrijeme kad dijete dobiva lijek, posebno za svako davanje, i uobičajenu dozu. U to vrijeme stiže podsjetnik. Uz {gap} možeš pri upisu doze zatražiti podsjetnik kad razmak prođe.', {
+                daily: strong(tx('Svakodnevno u')), gap: strong(tx('Najmanji razmak između doza (sati)')) });
+          },
+          // svakodnevna terapija bez uobičajene doze ne može se spremiti
+          next: true, canNext: function () { var m = ui.medForm; return !(m && m.times.length && String(m.dose).trim() === ''); },
+          done: function () { return !ui.medForm; },
+          back: medGone,
+          backTo: function () { return offTab() ? 'tab' : 'medSheet'; } },
+        { id: 'save', skip: function () { return !ui.medForm; },
+          // uz grešku (npr. nedostaje doza) istakni cijeli obrazac da se polje može ispraviti
+          target: function () { var e = $('#mError'); return e && !e.hidden ? '#medForm' : '#medForm > .aside-actions'; },
+          focus: '#medForm > .aside-actions .btn-primary',
+          text: function () {
+            var e = $('#mError'), btn = strong(tx(ui.medEditingId ? 'Spremi' : 'Dodaj lijek'));
+            return e && !e.hidden ? tx('Ispravi što piše iznad, pa ponovno klikni {btn}.', { btn: btn }) : tx('Klikni {btn}.', { btn: btn });
+          },
+          done: function () { return !ui.medForm; },
+          back: medGone,
+          backTo: function () { return offTab() ? 'tab' : 'medSheet'; } },
+        remSheet,
+        { id: 'on', skip: function () { return !shown('remindCard') || pushOn() || !$('[data-fk="push-on"]'); },
+          target: '[data-fk="push-on"]', focus: true,
+          text: tx('Klikni {btn}. Kad preglednik pita smije li Tanjurić slati obavijesti, odaberi {allow}.', {
+            btn: strong(tx('Uključi podsjetnike')), allow: strong(tx('Dopusti')) }),
+          // uključeno, ili je preglednik odbio (gumba više nema): idući korak objašnjava stanje
+          done: function () { return pushOn() || (!push.busy && !$('[data-fk="push-on"]')); },
+          back: function () { return offTab() || sheetGone('remindCard')(); },
+          backTo: function () { return offTab() ? 'tab' : 'remSheet'; } },
+        { id: 'end',
+          target: function () { return shown('remindCard') ? $('#remindCard') : null; },
+          text: function () {
+            if (!shown('remindCard')) {
+              return tx('Kartica {card} pojavi se na kartici Terapije kad dijete ima barem jedan lijek u popisu. Ondje uključuješ obavijesti na ovom uređaju.', { card: strong(tx('Podsjetnici')) });
+            }
+            if (pushOn()) {
+              return tx('Podsjetnici su uključeni na ovom uređaju. Ovdje biraš koje obavijesti želiš. Pri upisu doze lijeka s razmakom označi {remind}.', {
+                remind: strong(tx('Podsjeti me kad prođe razmak')) });
+            }
+            if (!childPremium(child())) {
+              return tx('Podsjetnici su dio Premiuma. Raspored lijeka ostaje upisan i vidiš ga u planu na kartici Terapije, a obavijesti ovdje uključuješ kad imaš Premium.');
+            }
+            return tx('Ovdje piše zašto podsjetnici na ovom uređaju zasad nisu uključeni i što treba napraviti.');
+          },
+          next: true, nextLabel: tx('Završi') }
+      ],
+      onFinish: function () { setTourState({ remind: true }); }
     };
   }
 
